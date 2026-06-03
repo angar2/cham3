@@ -1,0 +1,5 @@
+# taskery 내부 파일
+.project/
+.claude/
+CLAUDE.md
+.taskery-manifest.json
