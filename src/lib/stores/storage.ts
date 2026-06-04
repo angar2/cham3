@@ -1,0 +1,43 @@
+// 영속 저장 래퍼 — best 점수 / 설정의 localStorage 직렬화 (Storage 주입 패턴, 단위테스트 가능)
+// cham-app LS_BEST/LS_SET 이식.
+
+export type Sensitivity = 'dull' | 'normal' | 'keen';
+
+export interface Settings {
+  mute: boolean;
+  vibrate: boolean;
+  sensitivity: Sensitivity;
+}
+
+const LS_BEST = 'cham3.best';
+const LS_SET = 'cham3.settings';
+
+export const DEFAULT_SETTINGS: Settings = {
+  mute: false,
+  vibrate: true,
+  sensitivity: 'normal',
+};
+
+export function loadBest(storage: Storage): number {
+  return parseInt(storage.getItem(LS_BEST) || '0', 10) || 0;
+}
+
+export function saveBest(storage: Storage, value: number): void {
+  storage.setItem(LS_BEST, String(value));
+}
+
+export function loadSettings(storage: Storage): Settings {
+  try {
+    const raw = storage.getItem(LS_SET);
+    return {
+      ...DEFAULT_SETTINGS,
+      ...(raw ? (JSON.parse(raw) as Partial<Settings>) : {}),
+    };
+  } catch {
+    return { ...DEFAULT_SETTINGS };
+  }
+}
+
+export function saveSettings(storage: Storage, settings: Settings): void {
+  storage.setItem(LS_SET, JSON.stringify(settings));
+}

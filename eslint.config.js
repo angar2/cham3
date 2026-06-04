@@ -16,9 +16,17 @@ export default tseslint.config(
     languageOptions: {
       globals: { ...globals.browser, ...globals.node },
     },
+    rules: {
+      // 언더스코어 prefix 변수/인자는 의도적 미사용(each 바인딩 등)으로 허용
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
+      ],
+    },
   },
   {
-    files: ['**/*.svelte'],
+    // .svelte 컴포넌트 + .svelte.{js,ts} runes 모듈 모두 TS 파서로 스크립트 파싱
+    files: ['**/*.svelte', '**/*.svelte.ts', '**/*.svelte.js'],
     languageOptions: {
       parserOptions: {
         parser: tseslint.parser,
