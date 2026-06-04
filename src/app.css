@@ -1,7 +1,50 @@
+/* 전역 스타일 — 참참참 디자인 토큰(CSS 변수) + 웹폰트 + 모션 키프레임 단일 소스 */
+/* 출처: TASK-002 tokens-map.md + design/cham3 (C{} 팔레트 / @keyframes 14종) */
+
+/* ── 웹폰트 (디자인 3종) ───────────────────────────────────────── */
+@import '@fontsource/black-han-sans/400.css';
+@import '@fontsource/noto-sans-kr/500.css';
+@import '@fontsource/noto-sans-kr/600.css';
+@import '@fontsource/noto-sans-kr/700.css';
+@import '@fontsource/noto-sans-kr/800.css';
+@import '@fontsource/jetbrains-mono/600.css';
+@import '@fontsource/jetbrains-mono/700.css';
+
+/* ── 디자인 토큰 ───────────────────────────────────────────────── */
 :root {
-  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+  /* 컬러 (cham-shared C{} 단일 소스 — PRD 9.2 8색 + 추가 2색) */
+  --c-bg: #0e1a2b;
+  --c-panel: #14283d;
+  --c-panel-2: #0c1b2c;
+  --c-border: #244563;
+  --c-cyan: #2dd4d4;
+  --c-blue: #4d7cff;
+  --c-coral: #ff7a59;
+  --c-amber: #ff9f45;
+  --c-text: #def7f7;
+  --c-muted: #7fa0b8;
+  --c-bg-deep: #070b12; /* Stage 바깥 레터박스 */
+
+  /* 타이포 */
+  --f-display: 'Black Han Sans', sans-serif;
+  --f-body: 'Noto Sans KR', sans-serif;
+  --f-mono: 'JetBrains Mono', monospace;
+
+  /* 라운드 */
+  --r-pill: 999px;
+  --r-sm: 12px;
+  --r-md: 14px;
+  --r-lg: 16px;
+  --r-xl: 18px;
+  --r-2xl: 22px;
+
+  /* 이징 */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --ease-spring: cubic-bezier(0.2, 1.4, 0.4, 1);
+
+  font-family: var(--f-body);
   line-height: 1.5;
-  color-scheme: light dark;
+  color-scheme: dark;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -14,4 +57,230 @@
 
 body {
   margin: 0;
+  background: var(--c-bg-deep);
+  color: var(--c-text);
+}
+
+/* ── 모션 키프레임 14종 (arcade 전용 chamCrt 제외) ──────────────── */
+@keyframes chamFloat {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+@keyframes chamPop {
+  0% {
+    transform: scale(0.4) translateY(8px);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.18) translateY(-2px);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+}
+@keyframes chamBeat {
+  0% {
+    transform: rotate(0) scale(1);
+  }
+  38% {
+    transform: rotate(20deg) scale(1.08);
+  }
+  100% {
+    transform: rotate(0) scale(1);
+  }
+}
+@keyframes chamPoke {
+  0% {
+    transform: translateY(0) scale(1);
+  }
+  40% {
+    transform: translateY(9px) scale(1.07);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes chamDecide {
+  0% {
+    transform: scale(0.78);
+  }
+  55% {
+    transform: scale(1.07);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes chamFlash {
+  0% {
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes chamImpact {
+  0% {
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes chamShake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-7px);
+  }
+  40% {
+    transform: translateX(6px);
+  }
+  60% {
+    transform: translateX(-4px);
+  }
+  80% {
+    transform: translateX(3px);
+  }
+}
+@keyframes chamBannerin {
+  0% {
+    transform: scale(0.7);
+  }
+  55% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes chamBurst {
+  0% {
+    transform: translate(0, 0) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--tx), var(--ty)) scale(0.4);
+    opacity: 0;
+  }
+}
+@keyframes chamCount {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  50% {
+    transform: scale(1.2);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes chamScan {
+  0%,
+  100% {
+    transform: translateY(-58px);
+  }
+  50% {
+    transform: translateY(58px);
+  }
+}
+@keyframes chamBlink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
+}
+@keyframes chamModalIn {
+  0% {
+    transform: scale(0.9);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* ── 모션 유틸 클래스 (전역 — 컴포넌트가 class로 참조) ──────────── */
+.cham-pop {
+  animation: chamPop 0.34s var(--ease-spring) both;
+  display: inline-block;
+}
+.cham-impact {
+  animation: chamImpact 0.5s ease-out both;
+}
+.cham-flash {
+  animation: chamFlash 0.45s ease-out both;
+}
+.cham-shake {
+  animation: chamShake 0.42s ease-in-out both;
+}
+.cham-bannerin {
+  animation: chamBannerin 0.34s var(--ease-spring) both;
+}
+.cham-blink-text {
+  animation: chamBlink 1.1s steps(2, start) infinite;
+}
+.cham-beat {
+  animation: chamBeat 0.28s var(--ease-spring) both;
+}
+.cham-decide {
+  animation: chamDecide 0.34s var(--ease-spring) both;
+}
+.cham-poke {
+  animation: chamPoke 0.4s var(--ease-spring) both;
+}
+.cham-count {
+  animation: chamCount 0.5s var(--ease-spring) both;
+  display: inline-block;
+}
+.cham-modalin {
+  animation: chamModalIn 0.26s var(--ease-spring) both;
+}
+/* 로고 색수차 글로우 */
+.cham-chromatic {
+  text-shadow:
+    -1.5px 0 rgba(255, 122, 89, 0.6),
+    1.5px 0 rgba(45, 212, 212, 0.6),
+    0 0 18px rgba(45, 212, 212, 0.7);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cham-pop,
+  .cham-impact,
+  .cham-flash,
+  .cham-shake,
+  .cham-bannerin,
+  .cham-blink-text,
+  .cham-beat,
+  .cham-decide,
+  .cham-poke,
+  .cham-count {
+    animation: none !important;
+  }
+  .cham-pop,
+  .cham-bannerin,
+  .cham-count {
+    opacity: 1 !important;
+    transform: none !important;
+  }
 }
