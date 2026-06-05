@@ -7,7 +7,8 @@ import {
   type RoundEvent,
 } from '../game/roundMachine';
 import { judge, isWin, type Outcome } from '../game/judge';
-import { chantInterval, effectiveT } from '../game/difficulty';
+import { chantInterval } from '../game/difficulty';
+import { captureThreshold } from '../game/threshold';
 import { summarizeCapture } from '../game/captureWindow';
 import { DIRS, type Dir } from '../design/dirs';
 import { camera } from './camera.svelte';
@@ -121,7 +122,8 @@ class RoundStore {
   // CAPTURE — 600ms 고정 윈도, 프레임별 방향 샘플(난이도 effectiveT 적용).
   private startCapture(t: number): void {
     const frames: (Dir | null)[] = [];
-    const T = effectiveT(camera.baseFaceT, game.combo);
+    // 모드별 올바른 base(수비 yaw T / 공격 손 H) × 민감도 × streak boost — 라이브와 동일 base 공유.
+    const T = captureThreshold(camera.thresholdInput, game.combo);
     this.captureIv = setInterval(() => {
       if (t !== this.token) return;
       frames.push(camera.sampleDir(T));
