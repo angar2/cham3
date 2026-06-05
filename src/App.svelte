@@ -6,6 +6,7 @@
   import { game } from './lib/stores/game.svelte';
   import { camera } from './lib/stores/camera.svelte';
   import { round } from './lib/stores/round.svelte';
+  import { sound } from './lib/audio/sound.svelte';
   import Landing from './screens/Landing.svelte';
   import Permission from './screens/Permission.svelte';
   import Denied from './screens/Denied.svelte';
@@ -72,13 +73,24 @@
       return () => clearTimeout(t);
     }
   });
+
+  // 음소거 설정 → 사운드 store 동기화 (세션 유지, PRD 8.6)
+  $effect(() => {
+    sound.setMute(app.settings.mute);
+  });
+
+  // 첫 사용자 제스처("시작하기") — AudioContext 활성화(자동재생 정책 회피, PRD 8.6)
+  function startFromLanding() {
+    sound.activate();
+    app.go('permission');
+  }
 </script>
 
 <div class="viewport">
   <div class="stage" style:transform="scale({scale})">
     {#if app.screen === 'landing'}
       <Landing
-        onstart={() => app.go('permission')}
+        onstart={startFromLanding}
         onhelp={() => app.openModal('help')}
       />
     {:else if app.screen === 'permission'}

@@ -6,6 +6,10 @@
   import { round } from '../lib/stores/round.svelte';
   import { camera } from '../lib/stores/camera.svelte';
   import { game } from '../lib/stores/game.svelte';
+  import { app } from '../lib/stores/app.svelte';
+  import { sound } from '../lib/audio/sound.svelte';
+  import { fireHaptic } from '../lib/audio/haptics';
+  import { clipForState } from '../lib/character/clipMap';
   import ChamStage from '../components/ui/ChamStage.svelte';
   import Hearts from '../components/game/Hearts.svelte';
   import HudIconBtn from '../components/game/HudIconBtn.svelte';
@@ -66,6 +70,38 @@
           ? '놓쳤다!'
           : '걸렸다!'
   );
+
+  // 캐릭터 클립 — 라운드 상태 매핑(에셋 교체 경계, PRD 8.7)
+  const charClip = $derived(clipForState(round.state, comp, beat));
+  const charDir = $derived<Dir>(charClip.startsWith('decide') ? comp : 'C');
+
+  // 사운드 트리거 — 박자(참/참!!) (PRD 8.4/8.6)
+  let prevBeat = 0;
+  $effect(() => {
+    const b = round.beat;
+    if (b !== prevBeat) {
+      if (b === 1 || b === 2) sound.play('beat');
+      else if (b === 3) sound.play('accent');
+      prevBeat = b;
+    }
+  });
+
+  // 사운드 + 햅틱 트리거 — 판정 결과/마일스톤 (PRD 8.5/8.6)
+  let prevResult: string | null = null;
+  $effect(() => {
+    const r = round.result;
+    if (r !== prevResult) {
+      if (r === 'win') {
+        sound.play('win');
+        fireHaptic('win', { enabled: app.settings.vibrate });
+        if (round.milestone) sound.play('milestone');
+      } else if (r === 'lose' || r === 'ambiguous') {
+        sound.play('lose');
+        fireHaptic('lose', { enabled: app.settings.vibrate });
+      }
+      prevResult = r;
+    }
+  });
 </script>
 
 <ChamStage color={col}>
@@ -167,13 +203,7 @@
       label="컴퓨터"
       sub={mode === 'attack' ? 'CPU · FACE' : 'CPU · HAND'}
     >
-      <CharacterSlot
-        {mode}
-        dir={revealing ? comp : 'C'}
-        size={138}
-        active={revealing}
-        {beat}
-      />
+      <CharacterSlot {mode} dir={charDir} size={138} clip={charClip} {beat} />
     </PlayArena>
     <div class="vs-mid">
       <div class="vs" class:revealing style:--c={col}>VS</div>
