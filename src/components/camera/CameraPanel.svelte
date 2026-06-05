@@ -1,10 +1,11 @@
 <script lang="ts">
-  // 카메라 패널 — 어두운 플레이스홀더 영상 + 인식 오버레이 + 뱃지/MIRROR/방향 인디케이터
-  // (cham-shared CameraPanel). B2~B5 바인딩 자리. 실 스트림/랜드마크는 Stage 2~4에서 연결.
+  // 카메라 패널 — 실 거울 스트림 + MediaPipe 랜드마크 오버레이 + 뱃지/MIRROR/방향 인디케이터
+  // (cham-shared CameraPanel). 스트림 없을 땐 placeholder 폴백. 방향 분류 연결은 Stage 4.
   import type { Snippet } from 'svelte';
   import type { Dir } from '../../lib/design/dirs';
   import { modeColor, dirShift, type Mode } from '../../lib/design/utils';
   import DirIndicator from '../game/DirIndicator.svelte';
+  import { camera } from '../../lib/stores/camera.svelte';
 
   let {
     mode,
@@ -59,106 +60,148 @@
     [70, 108],
     [130, 108],
   ];
+
+  // 실 카메라 스트림을 거울(scaleX(-1))로 표시. 스트림 없으면 어두운 배경 폴백.
+  let videoEl = $state<HTMLVideoElement | null>(null);
+  $effect(() => {
+    if (videoEl && videoEl.srcObject !== camera.stream) {
+      videoEl.srcObject = camera.stream;
+    }
+  });
+
+  // video 요소를 store에 등록 + 스트림 들어오면 추론 루프 구동. 언마운트 시 정지.
+  $effect(() => {
+    camera.attachVideo(videoEl);
+    if (videoEl && camera.stream) camera.startLoop();
+    return () => {
+      camera.stopLoop();
+      camera.attachVideo(null);
+    };
+  });
+
+  // 인식 뱃지 상태 — 실 스트림이면 검출 여부, 아니면 데모 prop.
+  const searching = $derived(camera.stream ? !camera.detected : recog !== 'ok');
 </script>
 
 <div class="cam" style:--col={col} style:border-radius="{radius}px">
-  <!-- 피사체(머리/손) 실루엣 -->
-  <div
-    class="subject"
-    style:top={mode === 'attack' ? '46%' : '40%'}
-    style:transform="translate(calc(-50% + {subjX}%), -50%)"
-  ></div>
+  <!-- 실 카메라 거울 영상 (스트림 없을 땐 숨김 → 어두운 배경 폴백) -->
+  <video
+    class="feed"
+    class:on={camera.stream != null}
+    bind:this={videoEl}
+    autoplay
+    playsinline
+    muted
+  ></video>
 
   <!-- 인식 오버레이 -->
-  <svg
-    class="overlay"
-    class:dim={recog !== 'ok'}
-    viewBox="0 0 200 240"
-    preserveAspectRatio="xMidYMid meet"
-    style:transform="translateX({subjX * 0.6}%)"
-    aria-hidden="true"
-  >
-    {#if mode === 'attack'}
-      <g
-        class="skel"
-        stroke-width="2.2"
-        fill="none"
-        stroke-linecap="round"
-        opacity="0.9"
-      >
-        <path class="line" d="M100 175 L80 150 L72 120" />
-        <path class="index" d="M100 175 L100 150 L100 110" stroke-width="3.4" />
-        <path class="line" d="M100 175 L118 150 L126 124" />
-        <path class="line" d="M100 175 L132 152 L142 134" />
-        <path class="line" d="M100 175 L86 168 L76 176" />
-        {#each skelDots as [cx, cy], i (i)}
-          <circle
-            class={i === 2 || i === 3 ? 'dot-amber' : 'dot'}
-            {cx}
-            {cy}
-            r="3.2"
-            stroke="none"
-          />
-        {/each}
-        <circle
-          class="ring"
-          cx="100"
-          cy="110"
-          r="6"
-          fill="none"
-          stroke-width="2"
-        />
-      </g>
-    {:else}
-      <g>
-        <rect
-          class="line"
-          x="58"
-          y="58"
-          width="84"
-          height="100"
-          rx="10"
+  {#if camera.stream}
+    <svg
+      class="overlay live"
+      class:dim={!camera.detected}
+      viewBox="0 0 100 100"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      {#each camera.landmarks as p, i (i)}
+        <circle class="ldot" cx={p.x * 100} cy={p.y * 100} r="0.7" />
+      {/each}
+    </svg>
+  {:else}
+    <svg
+      class="overlay"
+      class:dim={recog !== 'ok'}
+      viewBox="0 0 200 240"
+      preserveAspectRatio="xMidYMid meet"
+      style:transform="translateX({subjX * 0.6}%)"
+      aria-hidden="true"
+    >
+      {#if mode === 'attack'}
+        <g
+          class="skel"
           stroke-width="2.2"
           fill="none"
+          stroke-linecap="round"
           opacity="0.9"
-        />
-        <circle class="dot-amber" cx="100" cy="112" r="4" />
-        {#each faceMesh as [cx, cy], i (i)}
-          <circle class="dot" {cx} {cy} r="2.2" opacity="0.75" />
-        {/each}
-        <line
-          class="line"
-          x1="78"
-          y1="86"
-          x2="100"
-          y2="100"
-          stroke-width="1"
-          opacity="0.4"
-        />
-        <line
-          class="line"
-          x1="122"
-          y1="86"
-          x2="100"
-          y2="100"
-          stroke-width="1"
-          opacity="0.4"
-        />
-      </g>
-    {/if}
-  </svg>
+        >
+          <path class="line" d="M100 175 L80 150 L72 120" />
+          <path
+            class="index"
+            d="M100 175 L100 150 L100 110"
+            stroke-width="3.4"
+          />
+          <path class="line" d="M100 175 L118 150 L126 124" />
+          <path class="line" d="M100 175 L132 152 L142 134" />
+          <path class="line" d="M100 175 L86 168 L76 176" />
+          {#each skelDots as [cx, cy], i (i)}
+            <circle
+              class={i === 2 || i === 3 ? 'dot-amber' : 'dot'}
+              {cx}
+              {cy}
+              r="3.2"
+              stroke="none"
+            />
+          {/each}
+          <circle
+            class="ring"
+            cx="100"
+            cy="110"
+            r="6"
+            fill="none"
+            stroke-width="2"
+          />
+        </g>
+      {:else}
+        <g>
+          <rect
+            class="line"
+            x="58"
+            y="58"
+            width="84"
+            height="100"
+            rx="10"
+            stroke-width="2.2"
+            fill="none"
+            opacity="0.9"
+          />
+          <circle class="dot-amber" cx="100" cy="112" r="4" />
+          {#each faceMesh as [cx, cy], i (i)}
+            <circle class="dot" {cx} {cy} r="2.2" opacity="0.75" />
+          {/each}
+          <line
+            class="line"
+            x1="78"
+            y1="86"
+            x2="100"
+            y2="100"
+            stroke-width="1"
+            opacity="0.4"
+          />
+          <line
+            class="line"
+            x1="122"
+            y1="86"
+            x2="100"
+            y2="100"
+            stroke-width="1"
+            opacity="0.4"
+          />
+        </g>
+      {/if}
+    </svg>
+  {/if}
 
   <!-- 스캔라인 + 비네팅 (거울 영상 느낌) -->
   <div class="scanlines"></div>
   <div class="vignette" style:border-radius="{radius}px"></div>
 
   {#if showChrome}
-    <div class="badge" class:searching={recog !== 'ok'}>
+    <div class="badge" class:searching>
       <span class="led"></span>
-      {recog === 'ok' ? '인식됨' : '찾는 중'}
+      {searching ? '찾는 중' : '인식됨'}
     </div>
     <div class="mirror">● MIRROR</div>
-    <DirIndicator dir={indicatorDir} color={col} live={recog === 'ok'} />
+    <DirIndicator dir={indicatorDir} color={col} live={!searching} />
   {/if}
 
   {@render guide?.()}
@@ -177,17 +220,18 @@
       #07101c 100%
     );
   }
-  .subject {
+  .feed {
     position: absolute;
-    left: 50%;
-    width: 52%;
-    height: 62%;
-    transition: transform 0.26s var(--ease);
-    background: radial-gradient(
-      50% 50% at 50% 45%,
-      rgba(120, 170, 200, 0.32),
-      rgba(120, 170, 200, 0) 70%
-    );
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scaleX(-1); /* 거울 모드 (PRD 10.4) */
+    opacity: 0;
+    transition: opacity 0.3s var(--ease);
+  }
+  .feed.on {
+    opacity: 1;
   }
   .overlay {
     position: absolute;
@@ -199,6 +243,13 @@
   }
   .overlay.dim {
     opacity: 0.35;
+  }
+  .overlay.live {
+    transform: scaleX(-1); /* video 거울과 정합 (PRD 10.4) */
+    transition: opacity 0.2s var(--ease);
+  }
+  .ldot {
+    fill: var(--col);
   }
   .line {
     stroke: var(--col);
