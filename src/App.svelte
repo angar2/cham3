@@ -1,8 +1,10 @@
 <!-- 앱 루트 — screen store 라우팅 + 1120×680 Stage 스케일 래퍼 + 모달 오버레이 (cham-app ChamApp) -->
 <!-- 반응형 본격 재설계(3종 레이아웃)는 Stage 8. 본 Stage는 시안 1:1 정합 위해 스케일 래퍼 유지. -->
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { app } from './lib/stores/app.svelte';
   import { game } from './lib/stores/game.svelte';
+  import { camera } from './lib/stores/camera.svelte';
   import Landing from './screens/Landing.svelte';
   import Permission from './screens/Permission.svelte';
   import Denied from './screens/Denied.svelte';
@@ -29,6 +31,29 @@
     return () => window.removeEventListener('resize', fit);
   });
 
+  // 앱 진입 시 인식 런타임 프리로드 1회 (PRD 5/S1). 재시도는 랜딩 버튼이 명시 호출.
+  onMount(() => {
+    camera.preload();
+  });
+
+  // 홈(S1) 복귀 시 카메라 정지(절전). 게임오버(S6)는 유지 — 다시하기 즉시 재시작 (PRD 10.6).
+  $effect(() => {
+    if (app.screen === 'landing') camera.stop();
+  });
+
+  // 권한 요청 — 실제 getUserMedia. 성공 시 모드 선택, 실패 시 거부 화면 (PRD S2).
+  async function requestPermission() {
+    await camera.start();
+    if (camera.status === 'active') app.go('mode');
+    else app.go('denied');
+  }
+
+  // 보정 진입 — 선택 모드의 인식 모델 lazy-load/스왑 (PRD 6).
+  function toCalibrate() {
+    if (app.mode) camera.setMode(app.mode);
+    app.go('calibrate');
+  }
+
   function startRun() {
     game.startRun();
     app.go('play');
@@ -51,10 +76,7 @@
         onhelp={() => app.openModal('help')}
       />
     {:else if app.screen === 'permission'}
-      <Permission
-        ongrant={() => app.go('mode')}
-        ondeny={() => app.go('denied')}
-      />
+      <Permission ongrant={requestPermission} ondeny={() => app.go('denied')} />
     {:else if app.screen === 'denied'}
       <Denied
         onretry={() => app.go('permission')}
@@ -64,7 +86,7 @@
       <ModeSelect
         mode={app.mode}
         onselect={(m) => app.setMode(m)}
-        onstart={() => app.go('calibrate')}
+        onstart={toCalibrate}
         onback={() => app.go('landing')}
       />
     {:else if app.screen === 'calibrate' && app.mode}

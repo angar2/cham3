@@ -4,6 +4,7 @@
   import Logo from '../components/ui/Logo.svelte';
   import Button from '../components/ui/Button.svelte';
   import DirMotif from '../components/game/DirMotif.svelte';
+  import { camera } from '../lib/stores/camera.svelte';
 
   let { onstart, onhelp }: { onstart?: () => void; onhelp?: () => void } =
     $props();
@@ -18,7 +19,19 @@
     <Logo size={104} />
     <p class="tag">{TAGLINE}</p>
     <div class="cta">
-      <Button size="lg" onclick={onstart}>시작하기 ▶</Button>
+      {#if camera.loadStatus === 'failed'}
+        <Button size="lg" color="var(--c-amber)" onclick={() => camera.retry()}>
+          다시 시도
+        </Button>
+      {:else}
+        <Button
+          size="lg"
+          onclick={onstart}
+          disabled={camera.loadStatus !== 'ready'}
+        >
+          {camera.loadStatus === 'ready' ? '시작하기 ▶' : '준비 중…'}
+        </Button>
+      {/if}
     </div>
     <div class="sub">
       <span class="privacy">
