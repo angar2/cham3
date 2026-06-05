@@ -14,13 +14,16 @@
   }: { dir?: Dir; size?: number; active?: boolean; beat?: number } = $props();
 
   // 측정값(원본 px): wx/wy=손목 중심. 균일 스케일 + 손목 공통 앵커로 스왑 시 손목이 안 튀게.
+  // 파일명 = 손이 가리키는 화면 방향(거울 기준, PRD 6.1/10.4)과 일치 — dir 그대로 직관 매핑.
+  // (TASK-009: 기존 에셋이 파일명↔실제 방향 반대라 컴퓨터 손이 거꾸로 표시돼 정답률 붕괴 →
+  //  hand-left/right.png 내용을 실제 방향에 맞게 교정. 이제 hand-left=화면 왼쪽, hand-right=화면 오른쪽.)
   const HAND_POSES: Record<
     Dir,
     { src: string; nw: number; nh: number; wx: number; wy: number }
   > = {
     C: { src: handCenter, nw: 480, nh: 480, wx: 250, wy: 405 },
-    L: { src: handLeft, nw: 501, nh: 480, wx: 278, wy: 420 },
-    R: { src: handRight, nw: 480, nh: 480, wx: 226, wy: 411 },
+    L: { src: handLeft, nw: 480, nh: 480, wx: 226, wy: 411 },
+    R: { src: handRight, nw: 501, nh: 480, wx: 278, wy: 420 },
   };
   const HAND_REF = { len: 331, wy: 405, cy: 240 };
 

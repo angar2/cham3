@@ -16,8 +16,8 @@ import {
   sampleMean,
   autoThreshold,
   driftEma,
-  sensitivityT,
 } from '../recognition/calibration';
+import { liveThreshold, type ThresholdInput } from '../game/threshold';
 import type { Dir } from '../design/dirs';
 import type { Mode } from '../design/utils';
 import {
@@ -161,16 +161,24 @@ class CameraStore {
     console.info('[camera-store] 추론 루프 시작');
   }
 
+  // 현재 임계값 산정 입력 — 라이브/캡처 판정이 동일 base·민감도를 공유(threshold.ts 단일 소스).
+  // 모드별 base가 다른 스케일(수비 yaw T / 공격 손 H)이라 mode를 함께 노출한다.
+  get thresholdInput(): ThresholdInput {
+    return {
+      mode: this.mode,
+      baseFaceT: this.baseFaceT,
+      handBaseH: HAND_BASE_H,
+      step: this.sensitivityStep,
+    };
+  }
+
   // 프레임 랜드마크를 모드별로 분류하고 링버퍼에 누적해 라이브 방향을 집계한다.
   private classifyAndVote(
     points: { x: number; y: number }[] | null
   ): Dir | null {
     let d: Dir | null = null;
     if (points && this.mode) {
-      const t = sensitivityT(
-        this.mode === 'defense' ? this.baseFaceT : HAND_BASE_H,
-        this.sensitivityStep
-      );
+      const t = liveThreshold(this.thresholdInput);
       d =
         this.mode === 'defense'
           ? classifyYaw(faceYaw(points), this.calibCenter, t)
