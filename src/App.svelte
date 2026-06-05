@@ -5,6 +5,7 @@
   import { app } from './lib/stores/app.svelte';
   import { game } from './lib/stores/game.svelte';
   import { camera } from './lib/stores/camera.svelte';
+  import { round } from './lib/stores/round.svelte';
   import Landing from './screens/Landing.svelte';
   import Permission from './screens/Permission.svelte';
   import Denied from './screens/Denied.svelte';
@@ -36,9 +37,12 @@
     camera.preload();
   });
 
-  // 홈(S1) 복귀 시 카메라 정지(절전). 게임오버(S6)는 유지 — 다시하기 즉시 재시작 (PRD 10.6).
+  // 홈(S1) 복귀 시 카메라 정지(절전) + 라운드 정지. 게임오버(S6)는 유지 (PRD 10.6).
   $effect(() => {
-    if (app.screen === 'landing') camera.stop();
+    if (app.screen === 'landing') {
+      camera.stop();
+      round.exit();
+    }
   });
 
   // 권한 요청 — 실제 getUserMedia. 성공 시 모드 선택, 실패 시 거부 화면 (PRD S2).
@@ -54,9 +58,11 @@
     app.go('calibrate');
   }
 
+  // 보정 완료 → 새 런 + 라운드 상태머신 구동 시작 (PRD 11)
   function startRun() {
     game.startRun();
     app.go('play');
+    round.enterPlay();
   }
 
   // 목숨 소진 → 결과 화면 (결과 연출 후 전환)
@@ -98,12 +104,6 @@
     {:else if app.screen === 'play' && app.mode}
       <Play
         mode={app.mode}
-        lives={game.lives}
-        combo={game.combo}
-        best={game.best}
-        settings={app.settings}
-        paused={app.modal !== null}
-        onroundend={(won) => game.endRound(won)}
         onpause={() => app.openModal('pause')}
         onhelp={() => app.openModal('help')}
       />

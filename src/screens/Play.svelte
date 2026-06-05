@@ -1,15 +1,11 @@
 <script lang="ts">
-  // S5 플레이 — 시네마틱 VS + 라운드 타임라인(데모) + 방향 입력 (cham-play PlayScreen)
-  // 데모 타임라인: ready→chant→reveal+lock→result→다음판. 실인식/판정은 Stage 3~6에서 대체.
-  import { untrack } from 'svelte';
-  import { DIRS, type Dir } from '../lib/design/dirs';
-  import {
-    modeColor,
-    resultCopy,
-    type Mode,
-    type RoundResult,
-  } from '../lib/design/utils';
-  import type { Settings } from '../lib/stores/storage';
+  // S5 플레이 — 시네마틱 VS + 실 라운드 상태머신(round store) 구동 + 카메라 인식 입력 (cham-play PlayScreen)
+  // 데모 타임라인 → round store 구독으로 교체(Stage 5+6). 입력은 카메라 모션으로만.
+  import { type Dir } from '../lib/design/dirs';
+  import { modeColor, type Mode } from '../lib/design/utils';
+  import { round } from '../lib/stores/round.svelte';
+  import { camera } from '../lib/stores/camera.svelte';
+  import { game } from '../lib/stores/game.svelte';
   import ChamStage from '../components/ui/ChamStage.svelte';
   import Hearts from '../components/game/Hearts.svelte';
   import HudIconBtn from '../components/game/HudIconBtn.svelte';
@@ -22,131 +18,54 @@
 
   let {
     mode,
-    lives,
-    combo,
-    best,
-    settings,
-    paused = false,
-    onroundend,
     onpause,
     onhelp,
   }: {
     mode: Mode;
-    lives: number;
-    combo: number;
-    best: number;
-    settings: Settings;
-    paused?: boolean;
-    onroundend?: (won: boolean) => void;
     onpause?: () => void;
     onhelp?: () => void;
   } = $props();
 
   const col = $derived(modeColor(mode));
 
-  let phase = $state<string>('ready');
-  let beat = $state(0);
-  let comp = $state<Dir>('C');
-  let pick = $state<Dir | null>(null);
-  let result = $state<RoundResult>(null);
-  let recog = $state<'ok' | 'searching'>('ok');
-  let milestone = $state(false);
-  let ambiguous = $state(false);
-  let roundKey = $state(0);
+  // round store 상태 → 화면 단계 매핑
+  function mapPhase(s: string): string {
+    if (s === 'CHANT') return 'chant';
+    if (s === 'REVEAL' || s === 'CAPTURE' || s === 'JUDGE') return 'reveal';
+    if (s === 'RESULT_WIN' || s === 'RESULT_LOSE' || s === 'ROUND_GAP')
+      return 'result';
+    return 'ready';
+  }
 
-  // roundToken 패턴 — pickToken은 판정 시점 잔상방지(비반응), locked는 입력 잠금 시각 반영(반응)
-  let pickToken: Dir | null = null;
-  let locked = $state(false);
-
+  const phase = $derived(mapPhase(round.state));
+  const beat = $derived(round.beat);
+  const comp = $derived(round.comp);
+  const milestone = $derived(round.milestone);
+  const ambiguous = $derived(round.ambiguous);
+  // round.result(win/lose/ambiguous) → 배너용 win/lose/null
+  const result = $derived<'win' | 'lose' | null>(
+    round.result === 'win' ? 'win' : round.result == null ? null : 'lose'
+  );
+  const inGap = $derived(round.state === 'ROUND_GAP');
   const revealing = $derived(phase === 'reveal' || phase === 'result');
+  const pick = $derived<Dir | null>(camera.dir); // 라이브 인식 방향(표시용)
+  const recog = $derived<'ok' | 'searching'>(
+    camera.detected ? 'ok' : 'searching'
+  );
   const ambHint = $derived(
     mode === 'attack' ? '손을 확실히!' : '고개를 확실히!'
   );
-
-  function choose(d: Dir) {
-    if (locked) return;
-    pick = d;
-    pickToken = d;
-  }
-
-  // 라운드 타임라인 — 의존성은 roundKey/mode/paused 만 (combo·settings는 untrack)
-  $effect(() => {
-    void roundKey;
-    const m = mode;
-    const isPaused = paused;
-    if (isPaused) return;
-
-    return untrack(() => {
-      const timers: ReturnType<typeof setTimeout>[] = [];
-      const reduce = window.matchMedia(
-        '(prefers-reduced-motion: reduce)'
-      ).matches;
-      const T = (fn: () => void, ms: number) =>
-        timers.push(setTimeout(fn, reduce ? ms * 0.6 : ms));
-      const beatMs = Math.max(300, 520 - combo * 18);
-
-      phase = 'ready';
-      beat = 0;
-      pick = null;
-      pickToken = null;
-      locked = false;
-      result = null;
-      milestone = false;
-      ambiguous = false;
-      comp = 'C';
-      recog = 'searching';
-
-      const cdir = DIRS[Math.floor(Math.random() * 3)];
-      T(() => (recog = 'ok'), 300);
-      T(() => {
-        phase = 'chant';
-        beat = 1;
-      }, 520);
-      T(() => (beat = 2), 520 + beatMs);
-      T(
-        () => {
-          beat = 3;
-          phase = 'reveal';
-          comp = cdir;
-          locked = true;
-        },
-        520 + beatMs * 2
-      );
-      T(
-        () => {
-          const p = pickToken;
-          const amb = p == null;
-          const eff: Dir = p == null ? 'C' : p;
-          const won = !amb && (m === 'attack' ? eff === cdir : eff !== cdir);
-          ambiguous = amb;
-          result = won ? 'win' : 'lose';
-          phase = 'result';
-          if (won && (combo + 1) % 5 === 0) milestone = true;
-          if (settings.vibrate && navigator.vibrate)
-            navigator.vibrate(won ? 30 : [38, 26, 38]);
-          onroundend?.(won);
-        },
-        520 + beatMs * 2 + 440
-      );
-      T(() => roundKey++, 520 + beatMs * 2 + 440 + 1500);
-
-      return () => timers.forEach(clearTimeout);
-    });
-  });
-
-  // 방향키 입력
-  $effect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowLeft') choose('L');
-      else if (e.key === 'ArrowRight') choose('R');
-      else if (e.key === 'ArrowDown' || e.key === ' ') {
-        choose('C');
-        if (e.key === ' ') e.preventDefault();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
+  const bannerCopy = $derived(
+    result === 'win'
+      ? mode === 'attack'
+        ? '맞혔다!'
+        : '잘 피했다!'
+      : ambiguous
+        ? ambHint
+        : mode === 'attack'
+          ? '놓쳤다!'
+          : '걸렸다!'
+  );
 </script>
 
 <ChamStage color={col}>
@@ -174,19 +93,19 @@
           />{/if}
         {mode === 'attack' ? '공격' : '수비'}
       </div>
-      <div class="heart-pill"><Hearts count={lives} size={16} /></div>
+      <div class="heart-pill"><Hearts count={game.lives} size={16} /></div>
     </div>
     <div class="spacer"></div>
     <div class="hud-right">
       <div class="stat-pill">
         <span class="lab">COMBO</span>
-        <span class="num" class:hot={combo > 0}
-          >{String(combo).padStart(2, '0')}</span
+        <span class="num" class:hot={game.combo > 0}
+          >{String(game.combo).padStart(2, '0')}</span
         >
       </div>
       <div class="stat-pill">
         <span class="lab">BEST</span>
-        <span class="num best">{String(best).padStart(2, '0')}</span>
+        <span class="num best">{String(game.best).padStart(2, '0')}</span>
       </div>
       <HudIconBtn label="도움말" onclick={onhelp}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
@@ -262,14 +181,7 @@
     </div>
     <div class="me">
       <div class="cam" style:--edge={recog === 'ok' ? col : 'var(--c-amber)'}>
-        <CameraPanel
-          {mode}
-          user={pick || 'C'}
-          liveDir={pick}
-          {recog}
-          {phase}
-          radius={20}
-        />
+        <CameraPanel {mode} {recog} {phase} radius={20} />
       </div>
       <div class="me-caption">
         <div class="me-label">나</div>
@@ -284,15 +196,14 @@
   <div class="bottom">
     <div class="banner-slot">
       {#if result}
-        {#key `${result}-${combo}`}
+        {#key `${result}-${game.combo}`}
           <div
             class="banner {result === 'lose' ? 'cham-shake' : 'cham-bannerin'}"
             style:--c={result === 'win' ? 'var(--c-cyan)' : 'var(--c-coral)'}
           >
-            <span class="banner-text"
-              >{ambiguous ? ambHint : resultCopy(mode, result)}</span
-            >
-            {#if milestone}<span class="milestone">콤보 {combo}!</span>{/if}
+            <span class="banner-text">{bannerCopy}</span>
+            {#if milestone}<span class="milestone">콤보 {game.combo}!</span
+              >{/if}
           </div>
         {/key}
       {:else}
@@ -309,13 +220,19 @@
     </div>
     <InputRow
       {pick}
-      onchoose={choose}
-      {locked}
+      onchoose={() => {}}
+      locked={true}
       color={col}
       {comp}
       showComp={revealing}
     />
-    <span class="keyhint">방향키 ← ↓ → 또는 클릭</span>
+    {#if inGap}
+      <button class="nextbtn" style:--c={col} onclick={() => round.nextRound()}
+        >다음 판 ▶</button
+      >
+    {:else}
+      <span class="keyhint">정면 자세로 돌아오면 자동으로 다음 판</span>
+    {/if}
   </div>
 </ChamStage>
 
@@ -541,5 +458,21 @@
     font-size: 10px;
     color: color-mix(in srgb, var(--c-muted) 70%, transparent);
     letter-spacing: 0.06em;
+  }
+  .nextbtn {
+    font-family: var(--f-body);
+    font-weight: 800;
+    font-size: 14px;
+    color: var(--c-bg);
+    background: var(--c);
+    border: none;
+    border-radius: var(--r-pill);
+    padding: 9px 22px;
+    cursor: pointer;
+    box-shadow: 0 0 18px color-mix(in srgb, var(--c) 50%, transparent);
+    transition: transform 0.15s var(--ease);
+  }
+  .nextbtn:hover {
+    transform: scale(1.05);
   }
 </style>
