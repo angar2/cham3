@@ -105,187 +105,214 @@
 </script>
 
 <ChamStage color={col}>
-  <!-- 최종 "참!!" 방향 플래시 -->
-  {#if beat >= 3 && phase === 'reveal'}
-    {#key comp}
-      <div
-        class="flash cham-flash"
-        style:--c={col}
-        style:background={comp === 'L'
-          ? 'linear-gradient(90deg, color-mix(in srgb, var(--c) 50%, transparent), transparent 40%)'
-          : comp === 'R'
-            ? 'linear-gradient(270deg, color-mix(in srgb, var(--c) 50%, transparent), transparent 40%)'
-            : 'radial-gradient(50% 50% at 50% 42%, color-mix(in srgb, var(--c) 45%, transparent), transparent 65%)'}
-      ></div>
-    {/key}
-  {/if}
-
-  <!-- HUD -->
-  <div class="hud" style:--c={col}>
-    <div class="hud-left">
-      <div class="modebadge">
-        {#if mode === 'attack'}<SwordIcon color={col} />{:else}<ShieldIcon
-            color={col}
-          />{/if}
-        {mode === 'attack' ? '공격' : '수비'}
-      </div>
-      <div class="heart-pill"><Hearts count={game.lives} size={16} /></div>
-    </div>
-    <div class="spacer"></div>
-    <div class="hud-right">
-      <div class="stat-pill">
-        <span class="lab">COMBO</span>
-        <span class="num" class:hot={game.combo > 0}
-          >{String(game.combo).padStart(2, '0')}</span
-        >
-      </div>
-      <div class="stat-pill">
-        <span class="lab">BEST</span>
-        <span class="num best">{String(game.best).padStart(2, '0')}</span>
-      </div>
-      <HudIconBtn label="도움말" onclick={onhelp}>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-          <circle
-            cx="12"
-            cy="12"
-            r="9"
-            stroke="currentColor"
-            stroke-width="1.7"
-          />
-          <path
-            d="M9.5 9.5a2.5 2.5 0 113.5 2.3c-.8.4-1 .8-1 1.7M12 17h.01"
-            stroke="currentColor"
-            stroke-width="1.7"
-            stroke-linecap="round"
-          />
-        </svg>
-      </HudIconBtn>
-      <HudIconBtn label="일시정지" onclick={onpause}>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-          <rect
-            x="6"
-            y="5"
-            width="4"
-            height="14"
-            rx="1.5"
-            fill="currentColor"
-          />
-          <rect
-            x="14"
-            y="5"
-            width="4"
-            height="14"
-            rx="1.5"
-            fill="currentColor"
-          />
-        </svg>
-      </HudIconBtn>
-    </div>
-  </div>
-
-  <!-- 구호 -->
-  <div class="chant">
-    {#each [1, 2, 3] as n (n)}
-      {#if beat >= n}
-        <span class="word cham-pop" class:big={n === 3} style:--c={col}
-          >참{n === 3 ? '!!' : '!'}</span
-        >
-      {/if}
-    {/each}
-  </div>
-
-  <!-- 대결 구도 -->
-  <div class="versus">
-    <PlayArena
-      color={col}
-      active={revealing}
-      ring
-      label="컴퓨터"
-      sub={mode === 'attack' ? 'CPU · FACE' : 'CPU · HAND'}
-    >
-      <CharacterSlot {mode} dir={charDir} size={138} clip={charClip} {beat} />
-    </PlayArena>
-    <div class="vs-mid">
-      <div class="vs" class:revealing style:--c={col}>VS</div>
-      <div class="vs-line" style:--c={col}></div>
-    </div>
-    <div class="me">
-      <div class="cam" style:--edge={recog === 'ok' ? col : 'var(--c-amber)'}>
-        <CameraPanel {mode} {recog} {phase} radius={20} />
-      </div>
-      <div class="me-caption">
-        <div class="me-label">나</div>
-        <div class="me-sub">
-          {mode === 'attack' ? '손으로 가리키기' : '고개로 피하기'}
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- 하단: 결과/안내 + 입력 -->
-  <div class="bottom">
-    <div class="banner-slot">
-      {#if result}
-        {#key `${result}-${game.combo}`}
-          <div
-            class="banner {result === 'lose' ? 'cham-shake' : 'cham-bannerin'}"
-            style:--c={result === 'win' ? 'var(--c-cyan)' : 'var(--c-coral)'}
-          >
-            <span class="banner-text">{bannerCopy}</span>
-            {#if milestone}<span class="milestone">콤보 {game.combo}!</span
-              >{/if}
-          </div>
-        {/key}
-      {:else}
-        <span
-          class="guide-text"
-          class:cham-blink-text={phase === 'chant'}
+  <div class="play">
+    <!-- 최종 "참!!" 방향 플래시 -->
+    {#if beat >= 3 && phase === 'reveal'}
+      {#key comp}
+        <div
+          class="flash cham-flash"
           style:--c={col}
+          style:background={comp === 'L'
+            ? 'linear-gradient(90deg, color-mix(in srgb, var(--c) 50%, transparent), transparent 40%)'
+            : comp === 'R'
+              ? 'linear-gradient(270deg, color-mix(in srgb, var(--c) 50%, transparent), transparent 40%)'
+              : 'radial-gradient(50% 50% at 50% 42%, color-mix(in srgb, var(--c) 45%, transparent), transparent 65%)'}
+        ></div>
+      {/key}
+    {/if}
+
+    <!-- HUD (상단 고정 바) -->
+    <div class="hud" style:--c={col}>
+      <div class="hud-left">
+        <div class="modebadge">
+          {#if mode === 'attack'}<SwordIcon color={col} />{:else}<ShieldIcon
+              color={col}
+            />{/if}
+          {mode === 'attack' ? '공격' : '수비'}
+        </div>
+        <div class="heart-pill"><Hearts count={game.lives} size={16} /></div>
+      </div>
+      <div class="spacer"></div>
+      <div class="hud-right">
+        <div class="stat-pill">
+          <span class="lab">COMBO</span>
+          <span class="num" class:hot={game.combo > 0}
+            >{String(game.combo).padStart(2, '0')}</span
+          >
+        </div>
+        <div class="stat-pill">
+          <span class="lab">BEST</span>
+          <span class="num best">{String(game.best).padStart(2, '0')}</span>
+        </div>
+        <HudIconBtn label="도움말" onclick={onhelp}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+            <circle
+              cx="12"
+              cy="12"
+              r="9"
+              stroke="currentColor"
+              stroke-width="1.7"
+            />
+            <path
+              d="M9.5 9.5a2.5 2.5 0 113.5 2.3c-.8.4-1 .8-1 1.7M12 17h.01"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+            />
+          </svg>
+        </HudIconBtn>
+        <HudIconBtn label="일시정지" onclick={onpause}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+            <rect
+              x="6"
+              y="5"
+              width="4"
+              height="14"
+              rx="1.5"
+              fill="currentColor"
+            />
+            <rect
+              x="14"
+              y="5"
+              width="4"
+              height="14"
+              rx="1.5"
+              fill="currentColor"
+            />
+          </svg>
+        </HudIconBtn>
+      </div>
+    </div>
+
+    <!-- 대결 무대 — PC/태블릿 좌우 2분할 · 모바일 세로 상하분할 (PRD 9.6) -->
+    <div class="stage-main">
+      <!-- 게임 연출 패널 (PC/태블릿 좌 55 · 모바일 위) -->
+      <section class="game-panel">
+        <div class="chant">
+          {#each [1, 2, 3] as n (n)}
+            {#if beat >= n}
+              <span class="word cham-pop" class:big={n === 3} style:--c={col}
+                >참{n === 3 ? '!!' : '!'}</span
+              >
+            {/if}
+          {/each}
+        </div>
+        <PlayArena
+          color={col}
+          active={revealing}
+          ring
+          label="컴퓨터"
+          sub={mode === 'attack' ? 'CPU · FACE' : 'CPU · HAND'}
         >
-          마지막 <b>“참!”</b>에 맞춰 {mode === 'attack'
-            ? '컴퓨터와 같은 방향'
-            : '컴퓨터와 다른 방향'}을 선택하세요
-        </span>
+          <CharacterSlot
+            {mode}
+            dir={charDir}
+            size={138}
+            clip={charClip}
+            {beat}
+          />
+        </PlayArena>
+      </section>
+
+      <!-- VS 구분 (PC/태블릿 세로선 · 모바일 가로선) -->
+      <div class="vs-divider">
+        <div class="vs" class:revealing style:--c={col}>VS</div>
+        <div class="vs-line" style:--c={col}></div>
+      </div>
+
+      <!-- 카메라 패널 (PC/태블릿 우 45 · 모바일 아래) -->
+      <section class="cam-panel">
+        <div class="cam" style:--edge={recog === 'ok' ? col : 'var(--c-amber)'}>
+          <CameraPanel {mode} {recog} {phase} radius={20} />
+        </div>
+        <div class="me-caption">
+          <div class="me-label">나</div>
+          <div class="me-sub">
+            {mode === 'attack' ? '손으로 가리키기' : '고개로 피하기'}
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 하단: 결과/안내 + 입력 -->
+    <div class="bottom">
+      <div class="banner-slot">
+        {#if result}
+          {#key `${result}-${game.combo}`}
+            <div
+              class="banner {result === 'lose'
+                ? 'cham-shake'
+                : 'cham-bannerin'}"
+              style:--c={result === 'win' ? 'var(--c-cyan)' : 'var(--c-coral)'}
+            >
+              <span class="result-icon" aria-hidden="true"
+                >{result === 'win' ? '✓' : ambiguous ? '!' : '✗'}</span
+              >
+              <span class="banner-text">{bannerCopy}</span>
+              {#if milestone}<span class="milestone">콤보 {game.combo}!</span
+                >{/if}
+            </div>
+          {/key}
+        {:else}
+          <span
+            class="guide-text"
+            class:cham-blink-text={phase === 'chant'}
+            style:--c={col}
+          >
+            마지막 <b>“참!”</b>에 맞춰 {mode === 'attack'
+              ? '컴퓨터와 같은 방향'
+              : '컴퓨터와 다른 방향'}을 선택하세요
+          </span>
+        {/if}
+      </div>
+      <InputRow
+        {pick}
+        onchoose={() => {}}
+        locked={true}
+        color={col}
+        {comp}
+        showComp={revealing}
+      />
+      {#if inGap}
+        <button
+          class="nextbtn"
+          style:--c={col}
+          onclick={() => round.nextRound()}>다음 판 ▶</button
+        >
+      {:else}
+        <span class="keyhint">정면 자세로 돌아오면 자동으로 다음 판</span>
       {/if}
     </div>
-    <InputRow
-      {pick}
-      onchoose={() => {}}
-      locked={true}
-      color={col}
-      {comp}
-      showComp={revealing}
-    />
-    {#if inGap}
-      <button class="nextbtn" style:--c={col} onclick={() => round.nextRound()}
-        >다음 판 ▶</button
-      >
-    {:else}
-      <span class="keyhint">정면 자세로 돌아오면 자동으로 다음 판</span>
-    {/if}
   </div>
 </ChamStage>
 
 <style>
+  /* 반응형 flow 루트 — ChamStage(.root) 채움. 세로 스택: HUD / 무대 / 하단 (Stage 8) */
+  .play {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    padding: clamp(10px, 2vmin, 18px);
+    gap: clamp(6px, 1.4vh, 12px);
+  }
   .flash {
     position: absolute;
     inset: 0;
     pointer-events: none;
+    z-index: 3;
   }
   .hud {
-    position: absolute;
-    top: 16px;
-    left: 16px;
-    right: 16px;
     display: flex;
     align-items: center;
+    flex-shrink: 0;
     z-index: 8;
   }
   .hud-left,
   .hud-right {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: clamp(6px, 1vw, 10px);
   }
   .spacer {
     flex: 1;
@@ -338,51 +365,68 @@
   .stat-pill .num.best {
     color: var(--c-blue);
   }
+  /* 무대 메인 — PC/태블릿 좌우 2분할(게임55/카메라45) · 모바일 세로 상하분할 (PRD 9.6) */
+  .stage-main {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: stretch;
+    gap: clamp(8px, 2vw, 28px);
+  }
+  .game-panel {
+    flex: 55;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(6px, 2vh, 18px);
+    position: relative;
+  }
+  .cam-panel {
+    flex: 45;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(8px, 1.4vh, 12px);
+  }
+  .vs-divider {
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
   .chant {
-    position: absolute;
-    top: 72px;
-    left: 0;
-    right: 0;
     display: flex;
     justify-content: center;
-    gap: 22px;
-    z-index: 6;
-    height: 86px;
+    align-items: flex-end;
+    gap: clamp(10px, 2vw, 22px);
+    min-height: clamp(44px, 8vh, 86px);
   }
   .word {
     font-family: var(--f-display);
-    font-size: 52px;
+    font-size: clamp(30px, 5.2vmin, 52px);
     line-height: 1;
     color: var(--c-text);
     text-shadow: 0 0 12px color-mix(in srgb, var(--c-text) 30%, transparent);
   }
   .word.big {
-    font-size: 80px;
+    font-size: clamp(46px, 8vmin, 80px);
     color: var(--c);
     text-shadow:
       0 0 34px color-mix(in srgb, var(--c) 90%, transparent),
       0 0 12px color-mix(in srgb, var(--c) 60%, transparent);
   }
-  .versus {
-    position: absolute;
-    top: 150px;
-    left: 0;
-    right: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 56px;
-  }
-  .vs-mid {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-  }
   .vs {
     font-family: var(--f-display);
     font-weight: 800;
-    font-size: 34px;
+    font-size: clamp(22px, 3vmin, 34px);
     color: var(--c-text);
     opacity: 0.9;
     text-shadow: 0 0 18px color-mix(in srgb, var(--c) 50%, transparent);
@@ -394,22 +438,17 @@
   }
   .vs-line {
     width: 1px;
-    height: 110px;
+    height: clamp(60px, 14vh, 110px);
     background: linear-gradient(
       color-mix(in srgb, var(--c) 60%, transparent),
       transparent
     );
   }
-  .me {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 12px;
-  }
   .cam {
     position: relative;
-    width: 230px;
-    height: 230px;
+    width: 100%;
+    max-width: clamp(220px, 42vh, 420px);
+    aspect-ratio: 1 / 1;
     border-radius: var(--r-2xl);
     overflow: hidden;
     border: 1.5px solid color-mix(in srgb, var(--edge) 70%, transparent);
@@ -433,14 +472,11 @@
     margin-top: 3px;
   }
   .bottom {
-    position: absolute;
-    bottom: 22px;
-    left: 0;
-    right: 0;
+    flex-shrink: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 14px;
+    gap: clamp(8px, 1.4vh, 14px);
     z-index: 7;
   }
   .banner-slot {
@@ -457,6 +493,14 @@
     background: color-mix(in srgb, var(--c) 16%, transparent);
     border: 1.5px solid var(--c);
     box-shadow: 0 0 24px color-mix(in srgb, var(--c) 40%, transparent);
+  }
+  /* 색 외 단서 — 승/패/모호 아이콘 병기 (PRD 9.7 색맹 대비) */
+  .result-icon {
+    font-family: var(--f-display);
+    font-weight: 800;
+    font-size: 22px;
+    line-height: 1;
+    color: var(--c);
   }
   .banner-text {
     font-family: var(--f-display);
@@ -504,5 +548,61 @@
   }
   .nextbtn:hover {
     transform: scale(1.05);
+  }
+
+  /* ── 태블릿 (768~1023) — 좌우 2분할 유지 + 여백 축소 (PRD 9.6) ── */
+  @media (max-width: 1023px) and (min-width: 768px) {
+    .stage-main {
+      gap: 14px;
+    }
+    .stat-pill {
+      padding: 5px 11px;
+    }
+  }
+
+  /* ── 모바일 (<768, 세로) — 상하분할 + 컨트롤 최소화 (PRD 9.6) ── */
+  @media (max-width: 767px) {
+    .stage-main {
+      flex-direction: column;
+      gap: clamp(4px, 1.4vh, 10px);
+    }
+    .game-panel,
+    .cam-panel {
+      flex: 1;
+    }
+    /* VS 구분을 가로선으로 전환 */
+    .vs-divider {
+      flex-direction: row;
+      gap: 10px;
+    }
+    .vs-line {
+      width: clamp(50px, 30vw, 140px);
+      height: 1px;
+      background: linear-gradient(
+        90deg,
+        transparent,
+        color-mix(in srgb, var(--c) 60%, transparent),
+        transparent
+      );
+    }
+    .cam {
+      max-width: min(86vw, 52vh);
+    }
+    /* HUD 좁은 화면 압축 */
+    .hud-left,
+    .hud-right {
+      gap: 6px;
+    }
+    .stat-pill {
+      padding: 5px 9px;
+    }
+    .modebadge {
+      padding: 6px 10px;
+    }
+    /* 하단 보조 안내·캡션 최소화 */
+    .keyhint,
+    .me-sub {
+      display: none;
+    }
   }
 </style>

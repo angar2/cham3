@@ -55,10 +55,20 @@
   box-sizing: border-box;
 }
 
+/* ── 반응형 브레이크포인트 기준 (PRD 9.6) ──────────────────────────
+   모바일  : max-width 767px  → 세로 상하분할(위 게임 / 아래 카메라)
+   태블릿  : 768~1023px       → 좌우 2분할 유지 + 여백 축소
+   PC      : min-width 1024px → 좌우 2분할(게임 55 / 카메라 45)
+   미디어쿼리는 var() 미지원 → 각 컴포넌트가 위 px 리터럴로 @media 직접 참조. */
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
 body {
   margin: 0;
   background: var(--c-bg-deep);
   color: var(--c-text);
+  overscroll-behavior: none; /* 모바일 당겨서 새로고침/바운스 억제 */
 }
 
 /* ── 모션 키프레임 14종 (arcade 전용 chamCrt 제외) ──────────────── */
@@ -265,6 +275,15 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* 포괄 무력화 — scoped 컴포넌트 애니메이션(chamScan/chamBurst/chamFloat/chamBlink 등)까지
+     전역으로 정지 (PRD 9.7 연출·글로우 약화 모드). infinite 루프도 1회로 클램프. */
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
   .cham-pop,
   .cham-impact,
   .cham-flash,
@@ -274,9 +293,11 @@ body {
   .cham-beat,
   .cham-decide,
   .cham-poke,
-  .cham-count {
+  .cham-count,
+  .cham-modalin {
     animation: none !important;
   }
+  /* 등장 모션 요소 — 정지 시 가시성/위치 보장 */
   .cham-pop,
   .cham-bannerin,
   .cham-count {

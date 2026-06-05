@@ -47,10 +47,10 @@
 <style>
   .row {
     display: flex;
-    gap: 14px;
+    gap: clamp(8px, 2vw, 14px);
   }
   .cell {
-    width: 92px;
+    width: clamp(64px, 20vw, 92px);
     padding: 12px 0;
     border-radius: var(--r-md);
     cursor: pointer;

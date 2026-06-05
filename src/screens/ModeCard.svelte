@@ -43,7 +43,7 @@
 
 <style>
   .card {
-    width: 280px;
+    width: min(280px, 86vw);
     text-align: left;
     cursor: pointer;
     border-radius: var(--r-2xl);

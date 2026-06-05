@@ -133,8 +133,8 @@
   }
   .campanel {
     position: relative;
-    width: 360px;
-    height: 300px;
+    width: min(360px, 86vw);
+    aspect-ratio: 6 / 5;
     border-radius: var(--r-xl);
     overflow: hidden;
     border: 1.5px solid color-mix(in srgb, var(--c) 60%, transparent);
