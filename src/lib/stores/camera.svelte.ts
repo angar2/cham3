@@ -20,6 +20,13 @@ import {
 } from '../recognition/calibration';
 import type { Dir } from '../design/dirs';
 import type { Mode } from '../design/utils';
+import {
+  createAdaptiveState,
+  adapt,
+  intervalForLevel,
+  FPS_INTERVALS,
+  type AdaptiveState,
+} from '../perf/adaptiveFps';
 
 export type CameraStatus = 'idle' | 'requesting' | 'active' | 'error';
 
@@ -49,6 +56,9 @@ class CameraStore {
   private rafId: number | null = null;
   private lastDetect = 0;
   private dirBuffer: (Dir | null)[] = []; // 최근 프레임 방향(라이브 집계)
+  // 적응형 추론 간격 — 저사양 graceful degradation (PRD 10.3)
+  private adaptive: AdaptiveState = createAdaptiveState();
+  private detectInterval: number = FPS_INTERVALS[0];
 
   // 스트림 시작. 이미 활성/요청 중이면 무시(중복 권한 팝업 방지).
   async start(): Promise<void> {
@@ -127,11 +137,21 @@ class CameraStore {
     if (this.rafId != null) return;
     const tick = (now: number) => {
       this.rafId = requestAnimationFrame(tick);
-      if (now - this.lastDetect < 33) return;
+      if (now - this.lastDetect < this.detectInterval) return;
       this.lastDetect = now;
       const v = this.videoEl;
       if (this.paused || !this.mode || !v || v.readyState < 2) return;
+      // detect 실측 소요 → 적응형 추론 간격 (저사양 시 fps 하향, PRD 10.3)
+      const t0 = performance.now();
       const frame = detect(v, this.mode, now);
+      const prevLevel = this.adaptive.level;
+      this.adaptive = adapt(this.adaptive, performance.now() - t0);
+      this.detectInterval = intervalForLevel(this.adaptive.level);
+      if (this.adaptive.level !== prevLevel) {
+        console.info(
+          `[camera-store] fps 적응 단계 ${prevLevel}→${this.adaptive.level} (간격 ${this.detectInterval.toFixed(1)}ms)`
+        );
+      }
       this.detected = frame != null;
       this.landmarks = frame ? frame.points : [];
       // 모드별 방향 분류 → 링버퍼 → 라이브 최빈값 (PRD 6.1/6.2/6.4)
@@ -213,6 +233,8 @@ class CameraStore {
     this.detected = false;
     this.dir = null;
     this.dirBuffer = [];
+    this.adaptive = createAdaptiveState();
+    this.detectInterval = FPS_INTERVALS[0];
   }
 }
 

@@ -44,8 +44,8 @@
   }
   .stage {
     position: relative;
-    width: 230px;
-    height: 230px;
+    width: clamp(176px, 30vmin, 230px);
+    height: clamp(176px, 30vmin, 230px);
     display: grid;
     place-items: center;
   }

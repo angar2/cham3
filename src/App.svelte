@@ -1,5 +1,5 @@
-<!-- 앱 루트 — screen store 라우팅 + 1120×680 Stage 스케일 래퍼 + 모달 오버레이 (cham-app ChamApp) -->
-<!-- 반응형 본격 재설계(3종 레이아웃)는 Stage 8. 본 Stage는 시안 1:1 정합 위해 스케일 래퍼 유지. -->
+<!-- 앱 루트 — screen store 라우팅 + 반응형 flow 루트 + 모달 오버레이 (cham-app ChamApp) -->
+<!-- Stage 8: 1120×680 고정 scale 캔버스 폐기 → 100dvw×100dvh 반응형 루트. 각 화면이 자체 반응형 레이아웃 책임. -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import { app } from './lib/stores/app.svelte';
@@ -17,21 +17,6 @@
   import Help from './modals/Help.svelte';
   import Settings from './modals/Settings.svelte';
   import Pause from './modals/Pause.svelte';
-
-  const STAGE_W = 1120;
-  const STAGE_H = 680;
-  let scale = $state(1);
-
-  $effect(() => {
-    const fit = () =>
-      (scale = Math.min(
-        window.innerWidth / STAGE_W,
-        window.innerHeight / STAGE_H
-      ));
-    fit();
-    window.addEventListener('resize', fit);
-    return () => window.removeEventListener('resize', fit);
-  });
 
   // 앱 진입 시 인식 런타임 프리로드 1회 (PRD 5/S1). 재시도는 랜딩 버튼이 명시 호출.
   onMount(() => {
@@ -87,7 +72,7 @@
 </script>
 
 <div class="viewport">
-  <div class="stage" style:transform="scale({scale})">
+  <div class="stage">
     {#if app.screen === 'landing'}
       <Landing
         onstart={startFromLanding}
@@ -155,20 +140,17 @@
 </div>
 
 <style>
+  /* 반응형 루트 — 뷰포트를 꽉 채움(레터박스 없음). 각 화면이 ChamStage로 자체 배경/레이아웃. */
   .viewport {
     position: fixed;
     inset: 0;
-    background: var(--c-bg-deep);
-    display: grid;
-    place-items: center;
+    background: var(--c-bg);
     overflow: hidden;
   }
   .stage {
-    width: 1120px;
-    height: 680px;
-    transform-origin: center;
+    width: 100%;
+    height: 100%;
     position: relative;
     overflow: hidden;
-    box-shadow: 0 30px 90px rgba(0, 0, 0, 0.6);
   }
 </style>
