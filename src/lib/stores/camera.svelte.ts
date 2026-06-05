@@ -9,9 +9,24 @@ import {
   preloadVision,
 } from '../recognition/landmarker';
 import { nextLoadStatus, type LoadStatus } from '../recognition/loadStatus';
+import { faceYaw, classifyYaw } from '../recognition/yaw';
+import { handDir } from '../recognition/handDir';
+import { recentDir } from '../recognition/voting';
+import {
+  sampleMean,
+  autoThreshold,
+  driftEma,
+  sensitivityT,
+} from '../recognition/calibration';
+import type { Dir } from '../design/dirs';
 import type { Mode } from '../design/utils';
 
 export type CameraStatus = 'idle' | 'requesting' | 'active' | 'error';
+
+/** 손 방향 기본 임계값 H — 손 크기 정규화 기준, 보정 의존 낮음 (PRD 6.2). */
+const HAND_BASE_H = 0.3;
+/** 방향 링버퍼 길이(라이브 인디케이터용 최근 프레임). */
+const DIR_BUFFER = 20;
 
 class CameraStore {
   status = $state<CameraStatus>('idle');
@@ -21,12 +36,19 @@ class CameraStore {
   mode = $state<Mode | null>(null); // 현재 인식 모드 (수비=얼굴 / 공격=손)
   landmarks = $state<{ x: number; y: number }[]>([]); // 최근 프레임 정규화 랜드마크
   detected = $state(false); // 얼굴/손 검출 여부 (인식 뱃지용)
+  dir = $state<Dir | null>(null); // 실시간 감지 방향 (◀●▶ 인디케이터 — PRD 6.4)
   loadStatus = $state<LoadStatus>('idle'); // 인식 런타임 프리로드 상태 (랜딩)
+
+  // 보정 상태 (PRD S4) — 수비 yaw 0점 / 자동 임계값 / 민감도 단계
+  calibCenter = $state(0); // 보정 정면 yaw(0점)
+  baseFaceT = $state(0.08); // 수비 자동 임계값(보정 전 기본값)
+  sensitivityStep = $state(0); // "둔해요/예민해요" 토글 단계 (−2~+2)
 
   // 비반응 런타임 핸들
   private videoEl: HTMLVideoElement | null = null;
   private rafId: number | null = null;
   private lastDetect = 0;
+  private dirBuffer: (Dir | null)[] = []; // 최근 프레임 방향(라이브 집계)
 
   // 스트림 시작. 이미 활성/요청 중이면 무시(중복 권한 팝업 방지).
   async start(): Promise<void> {
@@ -112,9 +134,64 @@ class CameraStore {
       const frame = detect(v, this.mode, now);
       this.detected = frame != null;
       this.landmarks = frame ? frame.points : [];
+      // 모드별 방향 분류 → 링버퍼 → 라이브 최빈값 (PRD 6.1/6.2/6.4)
+      this.dir = this.classifyAndVote(frame ? frame.points : null);
     };
     this.rafId = requestAnimationFrame(tick);
     console.info('[camera-store] 추론 루프 시작');
+  }
+
+  // 프레임 랜드마크를 모드별로 분류하고 링버퍼에 누적해 라이브 방향을 집계한다.
+  private classifyAndVote(
+    points: { x: number; y: number }[] | null
+  ): Dir | null {
+    let d: Dir | null = null;
+    if (points && this.mode) {
+      const t = sensitivityT(
+        this.mode === 'defense' ? this.baseFaceT : HAND_BASE_H,
+        this.sensitivityStep
+      );
+      d =
+        this.mode === 'defense'
+          ? classifyYaw(faceYaw(points), this.calibCenter, t)
+          : handDir(points, t);
+    }
+    this.dirBuffer.push(d);
+    if (this.dirBuffer.length > DIR_BUFFER) this.dirBuffer.shift();
+    return recentDir(this.dirBuffer);
+  }
+
+  // 보정: 정면 yaw 샘플 → 0점 + 자동 임계값 (PRD S4·S4.2). 보정 화면(S4)에서 호출.
+  calibrate(yawSamples: number[]): void {
+    this.calibCenter = sampleMean(yawSamples);
+    this.baseFaceT = autoThreshold(yawSamples);
+    console.info(
+      `[camera-store] 보정 완료 center=${this.calibCenter.toFixed(4)} T=${this.baseFaceT.toFixed(4)}`
+    );
+  }
+
+  // 정면 라운드 관측값으로 저속 드리프트 보정 (PRD S4.1). Stage 5 라운드 루프에서 호출.
+  applyDrift(observedYaw: number): void {
+    this.calibCenter = driftEma(this.calibCenter, observedYaw);
+  }
+
+  // 민감도 토글 단계 설정 (PRD S4.2 — UI는 Stage 8). 즉시 임계값 배율에 반영.
+  setSensitivity(step: number): void {
+    this.sensitivityStep = step;
+    console.info(`[camera-store] 민감도 단계 ${step}`);
+  }
+
+  // 현재 프레임 yaw 샘플(보정 화면 샘플 수집용). 추론 루프가 갱신한 landmarks 재사용
+  // (detectForVideo 중복 호출 회피 — timestamp 충돌 방지). 수비/미검출 아니면 null.
+  sampleYaw(): number | null {
+    if (
+      this.mode !== 'defense' ||
+      !this.detected ||
+      this.landmarks.length === 0
+    ) {
+      return null;
+    }
+    return faceYaw(this.landmarks);
   }
 
   stopLoop(): void {
@@ -124,6 +201,8 @@ class CameraStore {
     }
     this.landmarks = [];
     this.detected = false;
+    this.dir = null;
+    this.dirBuffer = [];
   }
 }
 

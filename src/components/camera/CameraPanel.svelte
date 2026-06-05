@@ -1,6 +1,6 @@
 <script lang="ts">
   // 카메라 패널 — 실 거울 스트림 + MediaPipe 랜드마크 오버레이 + 뱃지/MIRROR/방향 인디케이터
-  // (cham-shared CameraPanel). 스트림 없을 땐 placeholder 폴백. 방향 분류 연결은 Stage 4.
+  // (cham-shared CameraPanel). 스트림 없을 땐 placeholder 폴백. 방향 분류는 camera.dir로 라이브 연결(Stage 4).
   import type { Snippet } from 'svelte';
   import type { Dir } from '../../lib/design/dirs';
   import { modeColor, dirShift, type Mode } from '../../lib/design/utils';
@@ -29,12 +29,16 @@
 
   const col = $derived(modeColor(mode));
   const revealed = $derived(phase === 'reveal' || phase === 'result');
+  // 라이브 방향: 명시 prop 우선, 없으면 실 스트림의 camera.dir(상시 인식 — PRD 6.4).
+  const effLive = $derived<Dir | null>(
+    liveDir != null ? liveDir : camera.stream ? camera.dir : null
+  );
   const effDir = $derived<Dir>(
-    liveDir != null ? liveDir : revealed ? user : 'C'
+    effLive != null ? effLive : revealed ? user : 'C'
   );
   const subjX = $derived(dirShift(effDir) * 2.6); // 피사체 이동(%)
   const indicatorDir = $derived<Dir | null>(
-    liveDir != null ? liveDir : revealed ? user : null
+    effLive != null ? effLive : revealed ? user : null
   );
 
   // attack 손 스켈레톤 점 좌표 (index 2·3 = 검지 = amber 강조)
