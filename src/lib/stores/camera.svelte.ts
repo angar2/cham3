@@ -194,6 +194,16 @@ class CameraStore {
     return faceYaw(this.landmarks);
   }
 
+  // 현재 프레임 모드별 방향 분류(임계값 주입) — CAPTURE 윈도 수집용 (난이도 effectiveT 적용).
+  // 추론 루프가 갱신한 landmarks 재사용. 미검출/모델 미준비면 null.
+  sampleDir(threshold: number): Dir | null {
+    if (!this.detected || this.landmarks.length === 0 || !this.mode)
+      return null;
+    return this.mode === 'defense'
+      ? classifyYaw(faceYaw(this.landmarks), this.calibCenter, threshold)
+      : handDir(this.landmarks, threshold);
+  }
+
   stopLoop(): void {
     if (this.rafId != null) {
       cancelAnimationFrame(this.rafId);
