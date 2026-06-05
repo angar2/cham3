@@ -1,11 +1,11 @@
 <script lang="ts">
-  // S4 보정 — 3·2·1 카운트다운 + 카메라 가이드 (cham-screens CalibrateScreen)
-  // 실제 기준자세 측정/드리프트는 Stage 4. 본 화면은 데모 카운트다운 + 자리.
+  // S4 보정 — 3·2·1 카운트다운 동안 정면 yaw 샘플 수집 → camera.calibrate (Stage 4)
   import { modeColor, type Mode } from '../lib/design/utils';
   import ChamStage from '../components/ui/ChamStage.svelte';
   import TopBack from '../components/ui/TopBack.svelte';
   import ProgressRing from '../components/ui/ProgressRing.svelte';
   import CameraPanel from '../components/camera/CameraPanel.svelte';
+  import { camera } from '../lib/stores/camera.svelte';
 
   let {
     mode,
@@ -15,9 +15,22 @@
 
   const col = $derived(modeColor(mode));
   let count = $state(3);
+  let samples: number[] = [];
+
+  // 카운트다운 동안 정면 yaw 샘플 수집(수비). 공격은 손 보정 의존 낮아 빈 보정.
+  $effect(() => {
+    if (mode !== 'defense') return;
+    const id = setInterval(() => {
+      const y = camera.sampleYaw();
+      if (y != null) samples.push(y);
+    }, 100);
+    return () => clearInterval(id);
+  });
 
   $effect(() => {
     if (count <= 0) {
+      // 수집한 정면 샘플로 기준값 + 자동 임계값 확정 후 게임 진입 (PRD S4/S4.2)
+      camera.calibrate(mode === 'defense' ? samples : []);
       const t = setTimeout(() => ondone?.(), 500);
       return () => clearTimeout(t);
     }
@@ -72,9 +85,13 @@
         </ProgressRing>
       </div>
     </div>
-    <span class="status" style:--c={col}>
+    <span class="status" class:searching={!camera.detected} style:--c={col}>
       <span class="dot"></span>
-      {mode === 'attack' ? '손 인식됨' : '정면 인식됨'}
+      {#if camera.detected}
+        {mode === 'attack' ? '손 인식됨' : '정면 인식됨'}
+      {:else}
+        {mode === 'attack' ? '손을 찾는 중…' : '얼굴을 찾는 중…'}
+      {/if}
     </span>
   </div>
 </ChamStage>
@@ -151,6 +168,13 @@
     border-radius: 99px;
     background: var(--c);
     box-shadow: 0 0 8px var(--c);
+  }
+  .status.searching {
+    color: var(--c-muted);
+  }
+  .status.searching .dot {
+    background: var(--c-muted);
+    box-shadow: none;
   }
   .guide {
     position: absolute;
