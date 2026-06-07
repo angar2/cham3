@@ -8,6 +8,12 @@
   import Toggle from '../ui/Toggle.svelte';
   import { camera } from '../../lib/stores/camera.svelte';
   import { app } from '../../lib/stores/app.svelte';
+  import {
+    ensureSegmenter,
+    segment,
+    type SegMask,
+  } from '../../lib/recognition/segmenter';
+  import { FPS_INTERVALS } from '../../lib/perf/adaptiveFps';
 
   let {
     mode,
@@ -17,6 +23,7 @@
     phase = 'ready',
     showChrome = true,
     showLandmarks = true,
+    allowBlur = false,
     radius = 14,
     guide,
   }: {
@@ -27,6 +34,7 @@
     phase?: string;
     showChrome?: boolean;
     showLandmarks?: boolean;
+    allowBlur?: boolean; // 게임 화면(Play)만 배경 블러 허용 (BL-004) — 보정 화면은 false
     radius?: number;
     guide?: Snippet;
   } = $props();
@@ -94,6 +102,105 @@
   //   AND 사용자 토글(app.settings.showLandmarks — 게임 화면 우측 상단 스위치, 기본 off).
   // → 게임 화면은 토글 따름, 보정 화면은 항상 숨김(준비 카운트다운 가독성).
   const drawLandmarks = $derived(showLandmarks && app.settings.showLandmarks);
+
+  // === 배경 블러 (BL-004) ===
+  // 활성 조건: 게임 화면 허용 + 설정 토글 ON + 스트림 有 + 저사양 폴백 아님.
+  // fpsLevel이 최저 단계면 인식 fps 우선 → 블러 자동 스킵(원본 표시), 토글 상태는 유지.
+  const MAX_FPS_LEVEL = FPS_INTERVALS.length - 1;
+  const blurActive = $derived(
+    allowBlur &&
+      app.settings.showBackgroundBlur &&
+      camera.stream != null &&
+      camera.fpsLevel < MAX_FPS_LEVEL
+  );
+
+  let blurCanvas = $state<HTMLCanvasElement | null>(null);
+
+  // 블러 합성 루프 — 인물 선명 / 배경 blur. 세그멘테이션 추론은 throttle(마스크 ~15fps),
+  // canvas 합성은 매 프레임. 거울 정합은 canvas CSS scaleX(-1)로 처리(내부는 원본 좌표).
+  $effect(() => {
+    if (!blurActive || !blurCanvas || !videoEl) return;
+    const SEG_INTERVAL = 66; // ms — 마스크 갱신 빈도(~15fps)
+    const BLUR_PX = 10;
+    let raf = 0;
+    let alive = true;
+    let lastSeg = 0;
+    let mask: SegMask | null = null;
+    let off: HTMLCanvasElement | null = null; // 인물 추출 오프스크린
+    let maskCv: HTMLCanvasElement | null = null; // 마스크 알파 오프스크린
+
+    const loop = (t: number) => {
+      raf = requestAnimationFrame(loop);
+      const v = videoEl;
+      const cv = blurCanvas;
+      if (!v || !cv || v.readyState < 2) return;
+      const w = v.videoWidth;
+      const h = v.videoHeight;
+      if (!w || !h) return;
+      if (cv.width !== w) cv.width = w;
+      if (cv.height !== h) cv.height = h;
+      const ctx = cv.getContext('2d');
+      if (!ctx) return;
+
+      // 마스크 throttle 갱신 (전경=인물 confidence)
+      if (t - lastSeg >= SEG_INTERVAL) {
+        lastSeg = t;
+        const m = segment(v, t);
+        if (m) mask = m;
+      }
+
+      // 배경 레이어: 전체 블러
+      ctx.clearRect(0, 0, w, h);
+      ctx.filter = `blur(${BLUR_PX}px)`;
+      ctx.drawImage(v, 0, 0, w, h);
+      ctx.filter = 'none';
+
+      // 전경 레이어: 마스크로 인물만 선명하게 합성
+      if (mask) {
+        off ||= document.createElement('canvas');
+        off.width = w;
+        off.height = h;
+        const octx = off.getContext('2d');
+        maskCv ||= document.createElement('canvas');
+        maskCv.width = mask.width;
+        maskCv.height = mask.height;
+        const mctx = maskCv.getContext('2d');
+        if (octx && mctx) {
+          // 마스크 → 알파 이미지 (confidence[0] = 전경/인물 확률)
+          const img = mctx.createImageData(mask.width, mask.height);
+          const d = mask.data;
+          for (let i = 0; i < d.length; i++) {
+            const j = i * 4;
+            img.data[j] = 255;
+            img.data[j + 1] = 255;
+            img.data[j + 2] = 255;
+            img.data[j + 3] = Math.round(d[i] * 255);
+          }
+          mctx.putImageData(img, 0, 0);
+          // 선명 영상 → 인물 영역만 남김(destination-in)
+          octx.clearRect(0, 0, w, h);
+          octx.globalCompositeOperation = 'source-over';
+          octx.drawImage(v, 0, 0, w, h);
+          octx.globalCompositeOperation = 'destination-in';
+          octx.drawImage(maskCv, 0, 0, w, h);
+          octx.globalCompositeOperation = 'source-over';
+          // 블러 배경 위에 선명 인물 올림
+          ctx.drawImage(off, 0, 0, w, h);
+        }
+      }
+    };
+
+    ensureSegmenter()
+      .then(() => {
+        if (alive) raf = requestAnimationFrame(loop);
+      })
+      .catch((e) => console.warn('[CameraPanel] 세그멘테이션 준비 실패', e));
+
+    return () => {
+      alive = false;
+      if (raf) cancelAnimationFrame(raf);
+    };
+  });
 </script>
 
 <div class="cam" style:--col={col} style:border-radius="{radius}px">
@@ -106,6 +213,10 @@
     playsinline
     muted
   ></video>
+
+  <!-- 배경 블러 합성 캔버스 (BL-004) — blurActive일 때만 video 위를 덮음 -->
+  <canvas class="blurfeed" class:on={blurActive} bind:this={blurCanvas}
+  ></canvas>
 
   <!-- 인식 오버레이 -->
   {#if camera.stream}
@@ -216,15 +327,28 @@
       {searching ? '찾는 중' : '인식됨'}
     </div>
     <DirIndicator dir={indicatorDir} color={col} live={!searching} />
-    <!-- 랜드마크 표시 토글 (기본 off) — 그리기만 토글, 인식은 상시 동작 -->
-    <div class="ldmk-toggle">
-      <span class="ldmk-label">랜드마크 표시</span>
-      <Toggle
-        on={app.settings.showLandmarks}
-        color={col}
-        label="랜드마크 표시"
-        onchange={(v) => app.updateSettings({ showLandmarks: v })}
-      />
+    <!-- 우상단 통합 토글 카드 (배치 B) — 랜드마크 표시 + 배경 블러. 그리기/합성만 토글, 인식은 상시 동작 -->
+    <div class="toggle-card">
+      <div class="toggle-row">
+        <span class="tg-label">랜드마크 표시</span>
+        <Toggle
+          on={app.settings.showLandmarks}
+          color={col}
+          label="랜드마크 표시"
+          onchange={(v) => app.updateSettings({ showLandmarks: v })}
+        />
+      </div>
+      {#if allowBlur}
+        <div class="toggle-row">
+          <span class="tg-label">배경 블러</span>
+          <Toggle
+            on={app.settings.showBackgroundBlur}
+            color={col}
+            label="배경 블러"
+            onchange={(v) => app.updateSettings({ showBackgroundBlur: v })}
+          />
+        </div>
+      {/if}
     </div>
   {/if}
 
@@ -255,6 +379,20 @@
     transition: opacity 0.3s var(--ease);
   }
   .feed.on {
+    opacity: 1;
+  }
+  .blurfeed {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover; /* canvas는 replaced element — video와 동일 cover 적용 */
+    transform: scaleX(-1); /* video 거울과 정합 (PRD 10.4) */
+    opacity: 0;
+    transition: opacity 0.3s var(--ease);
+    pointer-events: none;
+  }
+  .blurfeed.on {
     opacity: 1;
   }
   .overlay {
@@ -341,19 +479,26 @@
     box-shadow: 0 0 8px var(--c-amber);
     animation: chamBlink 1s infinite;
   }
-  .ldmk-toggle {
+  /* 우상단 통합 토글 카드 (배치 B) — 두 토글을 한 박스에 세로 정렬 */
+  .toggle-card {
     position: absolute;
     top: 12px;
     right: 12px;
     display: flex;
-    align-items: center;
-    gap: 7px;
-    padding: 5px 11px; /* .badge와 동일 box 메트릭 → 높이 일치 */
-    border-radius: var(--r-pill);
-    background: color-mix(in srgb, var(--c-panel-2) 72%, transparent);
+    flex-direction: column;
+    gap: 8px;
+    padding: 9px 11px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--c-panel-2) 78%, transparent);
     border: 1px solid var(--c-border);
   }
-  .ldmk-label {
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+  }
+  .tg-label {
     font-family: var(--f-mono);
     font-weight: 600;
     font-size: 12px; /* .badge와 동일 */
@@ -361,18 +506,18 @@
     letter-spacing: 0.04em;
     white-space: nowrap;
   }
-  /* 공용 Toggle을 뱃지 높이에 맞춰 이 컨테이너 한정으로 축소 (원본 46x27 불변) */
-  .ldmk-toggle :global(.toggle) {
+  /* 공용 Toggle을 카드 높이에 맞춰 이 컨테이너 한정으로 축소 (원본 46x27 불변) */
+  .toggle-card :global(.toggle) {
     width: 30px;
     height: 17px;
   }
-  .ldmk-toggle :global(.toggle .knob) {
+  .toggle-card :global(.toggle .knob) {
     width: 13px;
     height: 13px;
     top: 50%;
     transform: translateY(-50%); /* top:2px 고정 대신 수직 중앙 정렬 */
   }
-  .ldmk-toggle :global(.toggle.on .knob) {
+  .toggle-card :global(.toggle.on .knob) {
     left: 13px;
   }
 </style>
