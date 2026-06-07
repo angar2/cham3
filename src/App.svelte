@@ -8,7 +8,6 @@
   import { round } from './lib/stores/round.svelte';
   import { sound } from './lib/audio/sound.svelte';
   import Landing from './screens/Landing.svelte';
-  import Permission from './screens/Permission.svelte';
   import Denied from './screens/Denied.svelte';
   import ModeSelect from './screens/ModeSelect.svelte';
   import Calibrate from './screens/Calibrate.svelte';
@@ -31,15 +30,16 @@
     }
   });
 
-  // 권한 요청 — 실제 getUserMedia. 성공 시 모드 선택, 실패 시 거부 화면 (PRD S2).
-  async function requestPermission() {
+  // 모드 확정 → 인라인 권한 요청(PRD S2: 별도 화면 없이 보정 진입 시점 getUserMedia).
+  // 허용 시 모델 스왑 + 보정 진입, 거부/실패 시 거부 화면.
+  async function toCalibrate() {
+    console.info('[app] 인라인 카메라 권한 요청 시작');
     await camera.start();
-    if (camera.status === 'active') app.go('mode');
-    else app.go('denied');
-  }
-
-  // 보정 진입 — 선택 모드의 인식 모델 lazy-load/스왑 (PRD 6).
-  function toCalibrate() {
+    if (camera.status !== 'active') {
+      console.warn('[app] 권한 미획득 → 거부 화면', camera.errorKind);
+      app.go('denied');
+      return;
+    }
     if (app.mode) camera.setMode(app.mode);
     app.go('calibrate');
   }
@@ -64,10 +64,11 @@
     sound.setMute(app.settings.mute);
   });
 
-  // 첫 사용자 제스처("시작하기") — AudioContext 활성화(자동재생 정책 회피, PRD 8.6)
+  // 첫 사용자 제스처("시작하기") — AudioContext 활성화(자동재생 정책 회피, PRD 8.6).
+  // 권한은 별도 화면 없이 모드 선택 후 보정 진입 시점에 인라인 요청 (PRD S2).
   function startFromLanding() {
     sound.activate();
-    app.go('permission');
+    app.go('mode');
   }
 </script>
 
@@ -78,13 +79,8 @@
         onstart={startFromLanding}
         onhelp={() => app.openModal('help')}
       />
-    {:else if app.screen === 'permission'}
-      <Permission ongrant={requestPermission} ondeny={() => app.go('denied')} />
     {:else if app.screen === 'denied'}
-      <Denied
-        onretry={() => app.go('permission')}
-        onhome={() => app.go('landing')}
-      />
+      <Denied onretry={() => app.go('mode')} onhome={() => app.go('landing')} />
     {:else if app.screen === 'mode'}
       <ModeSelect
         mode={app.mode}

@@ -6,6 +6,7 @@
   import Button from '../components/ui/Button.svelte';
   import TopBack from '../components/ui/TopBack.svelte';
   import ModeCard from './ModeCard.svelte';
+  import { camera } from '../lib/stores/camera.svelte';
 
   let {
     mode = null,
@@ -33,9 +34,40 @@
       <ModeCard kind="defense" selected={mode} {onselect} />
       <ModeCard kind="attack" selected={mode} {onselect} />
     </div>
-    <Button size="lg" color={col} disabled={!mode} onclick={onstart}
-      >이 모드로 시작 ▶</Button
+    <!-- 권한 요청 중(requesting)엔 버튼 비활성+로딩 — 중복 클릭/중복 팝업 방지 -->
+    <Button
+      size="lg"
+      color={col}
+      disabled={!mode || camera.status === 'requesting'}
+      onclick={onstart}
     >
+      {#if camera.status === 'requesting'}
+        <span class="spinner"></span> 준비 중…
+      {:else}
+        이 모드로 시작 ▶
+      {/if}
+    </Button>
+    <!-- 권한 직전 한 줄 안내 (PRD S2) — "이 모드로 시작" 클릭이 브라우저 권한 팝업 트리거 -->
+    <span class="permhint">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+        <rect
+          x="3"
+          y="6"
+          width="14"
+          height="12"
+          rx="2.5"
+          stroke="currentColor"
+          stroke-width="1.6"
+        />
+        <path
+          d="M17 10l4-2.5v9L17 14"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linejoin="round"
+        />
+      </svg>
+      카메라로 동작을 인식해요 · 저장 안 함
+    </span>
   </div>
 </ChamStage>
 
@@ -72,5 +104,27 @@
     gap: 22px;
     flex-wrap: wrap;
     justify-content: center;
+  }
+  .permhint {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: var(--f-body);
+    font-weight: 500;
+    font-size: 12px;
+    color: var(--c-muted);
+  }
+  .spinner {
+    width: 15px;
+    height: 15px;
+    border-radius: var(--r-pill);
+    border: 2px solid color-mix(in srgb, var(--c-bg) 35%, transparent);
+    border-top-color: var(--c-bg);
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
   }
 </style>
