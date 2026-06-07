@@ -51,6 +51,13 @@
     round.result === 'win' ? 'win' : round.result == null ? null : 'lose'
   );
   const inGap = $derived(round.state === 'ROUND_GAP');
+  // ROUND_GAP에서 중립(정면/손 가운데) 미응시 → 자동 전환 대기 상태. 진행 방법 안내 표시.
+  const awaitingNeutral = $derived(inGap && camera.dir !== 'C');
+  const neutralPrompt = $derived(
+    mode === 'attack'
+      ? '손을 가운데에 위치시켜주세요'
+      : '얼굴을 정면에 위치시켜 주세요'
+  );
   const revealing = $derived(phase === 'reveal' || phase === 'result');
   const pick = $derived<Dir | null>(camera.dir); // 라이브 인식 방향(표시용)
   const recog = $derived<'ok' | 'searching'>(
@@ -237,7 +244,9 @@
     <!-- 하단: 결과/안내 + 입력 -->
     <div class="bottom">
       <div class="banner-slot">
-        {#if result}
+        {#if awaitingNeutral}
+          <span class="neutral-prompt" style:--c={col}>{neutralPrompt}</span>
+        {:else if result}
           {#key `${result}-${game.combo}`}
             <div
               class="banner {result === 'lose'
@@ -273,15 +282,6 @@
         {comp}
         showComp={revealing}
       />
-      {#if inGap}
-        <button
-          class="nextbtn"
-          style:--c={col}
-          onclick={() => round.nextRound()}>다음 판 ▶</button
-        >
-      {:else}
-        <span class="keyhint">정면 자세로 돌아오면 자동으로 다음 판</span>
-      {/if}
     </div>
   </div>
 </ChamStage>
@@ -526,28 +526,13 @@
   .guide-text b {
     color: var(--c);
   }
-  .keyhint {
-    font-family: var(--f-mono);
-    font-weight: 500;
-    font-size: 10px;
-    color: color-mix(in srgb, var(--c-muted) 70%, transparent);
-    letter-spacing: 0.06em;
-  }
-  .nextbtn {
+  /* ROUND_GAP 중립 미응시 안내 — 진행 방법 유도 (BL-005) */
+  .neutral-prompt {
     font-family: var(--f-body);
     font-weight: 800;
-    font-size: 14px;
-    color: var(--c-bg);
-    background: var(--c);
-    border: none;
-    border-radius: var(--r-pill);
-    padding: 9px 22px;
-    cursor: pointer;
-    box-shadow: 0 0 18px color-mix(in srgb, var(--c) 50%, transparent);
-    transition: transform 0.15s var(--ease);
-  }
-  .nextbtn:hover {
-    transform: scale(1.05);
+    font-size: 21px;
+    color: var(--c);
+    text-shadow: 0 0 16px color-mix(in srgb, var(--c) 60%, transparent);
   }
 
   /* ── 태블릿 (768~1023) — 좌우 2분할 유지 + 여백 축소 (PRD 9.6) ── */
@@ -600,7 +585,6 @@
       padding: 6px 10px;
     }
     /* 하단 보조 안내·캡션 최소화 */
-    .keyhint,
     .me-sub {
       display: none;
     }
