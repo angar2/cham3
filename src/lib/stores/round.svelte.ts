@@ -36,6 +36,7 @@ class RoundStore {
   private captureIv: ReturnType<typeof setInterval> | null = null;
   private gapIv: ReturnType<typeof setInterval> | null = null;
   private prevState: RoundState = 'IDLE';
+  private paused = false; // 모달 오픈 등 사용자 일시정지 (BL-014)
 
   get ambiguous(): boolean {
     return this.result === 'ambiguous';
@@ -77,6 +78,7 @@ class RoundStore {
   enterPlay(): void {
     this.token += 1;
     this.clearTimers();
+    this.paused = false;
     this.state = 'IDLE';
     this.voidStreak = 0;
     this.go('start'); // IDLE→CALIBRATING
@@ -192,7 +194,7 @@ class RoundStore {
         if (neutralSince === 0) neutralSince = performance.now();
         else if (performance.now() - neutralSince >= NEUTRAL_HOLD_MS) {
           console.info('[round] 자세 복귀 감지 — 다음 라운드');
-          this.resume(t);
+          this.advanceFromGap(t);
         }
       } else {
         neutralSince = 0;
@@ -201,7 +203,7 @@ class RoundStore {
   }
 
   // 다음 판 — 자세 복귀(자동) 진입. ROUND_GAP에서 중립 0.4s 유지 시 startGap이 호출.
-  private resume(t: number): void {
+  private advanceFromGap(t: number): void {
     if (t !== this.token) return;
     if (this.gapIv != null) {
       clearInterval(this.gapIv);
@@ -219,10 +221,34 @@ class RoundStore {
     console.info('[round] 재보정 요청');
   }
 
+  // 일시정지 — 모달 오픈 중 게임 루프 정지 (BL-014). token 증가로 진행 중 콜백 전부 무효화.
+  // 진행 중이 아닌 상태(IDLE/GAME_OVER)는 멈출 게 없으므로 no-op.
+  pause(): void {
+    if (this.paused) return;
+    if (this.state === 'IDLE' || this.state === 'GAME_OVER') return;
+    this.paused = true;
+    this.token += 1;
+    this.clearTimers();
+    console.info(`[round] 일시정지 (state=${this.state})`);
+  }
+
+  // 재개 — 모달 닫힘 시 호출. 캡처 윈도(600ms 고정)는 중간 복원 불가 → 현재 라운드를
+  // ROUND_READY로 리셋 후 처음부터 재시작. 누적 상태(game store)는 보존.
+  resume(): void {
+    if (!this.paused) return;
+    this.paused = false;
+    this.token += 1;
+    this.clearTimers();
+    this.state = 'ROUND_READY';
+    console.info('[round] 재개 — 라운드 재시작');
+    this.runRound();
+  }
+
   // 나가기/홈 — 전체 정지 + IDLE.
   exit(): void {
     this.token += 1;
     this.clearTimers();
+    this.paused = false;
     this.go('exit'); // →IDLE
     this.beat = 0;
     this.result = null;
