@@ -51,8 +51,13 @@
     round.result === 'win' ? 'win' : round.result == null ? null : 'lose'
   );
   const inGap = $derived(round.state === 'ROUND_GAP');
-  // ROUND_GAP에서 중립(정면/손 가운데) 미응시 → 자동 전환 대기 상태. 진행 방법 안내 표시.
-  const awaitingNeutral = $derived(inGap && camera.dir !== 'C');
+  const inReady = $derived(round.state === 'ROUND_READY');
+  const preparing = $derived(round.preparing); // 진입 준비 텀 진행 중 (BL-012)
+  // 중립(정면/손 가운데) 미응시 → 진행 방법 안내. ROUND_GAP 자동 전환 대기 +
+  // 준비 텀 시작 보류(BL-012, 준비 전 정면 미응시) 공용.
+  const awaitingNeutral = $derived(
+    (inGap || (inReady && !preparing)) && camera.dir !== 'C'
+  );
   const neutralPrompt = $derived(
     mode === 'attack'
       ? '손을 가운데에 위치시켜주세요'
@@ -196,13 +201,18 @@
       <!-- 게임 연출 패널 (PC/태블릿 좌 55 · 모바일 위) -->
       <section class="game-panel">
         <div class="chant">
-          {#each [1, 2, 3] as n (n)}
-            {#if beat >= n}
-              <span class="word cham-pop" class:big={n === 3} style:--c={col}
-                >참{n === 3 ? '!!' : '!'}</span
-              >
-            {/if}
-          {/each}
+          {#if preparing}
+            <!-- 진입 준비 텀(BL-012) — 곧바로 시작하지 않고 준비 신호 표시 -->
+            <span class="word big cham-pop" style:--c={col}>준비!</span>
+          {:else}
+            {#each [1, 2, 3] as n (n)}
+              {#if beat >= n}
+                <span class="word cham-pop" class:big={n === 3} style:--c={col}
+                  >참{n === 3 ? '!!' : '!'}</span
+                >
+              {/if}
+            {/each}
+          {/if}
         </div>
         <PlayArena
           color={col}
