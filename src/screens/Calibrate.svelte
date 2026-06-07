@@ -34,6 +34,10 @@
       const t = setTimeout(() => ondone?.(), 500);
       return () => clearTimeout(t);
     }
+    // 검출 게이트(TASK-011) — 얼굴/손이 인식된 상태에서만 카운트 진행.
+    // 미검출이면 타이머를 걸지 않아 카운트 멈춤(일시정지). camera.detected가
+    // 의존이라 false→true 시 effect 재실행되며 멈춘 숫자에서 이어서 진행(리셋 X).
+    if (!camera.detected) return;
     const t = setTimeout(() => count--, 850);
     return () => clearTimeout(t);
   });
@@ -73,6 +77,7 @@
         phase="ready"
         radius={16}
         showChrome={false}
+        showLandmarks={false}
         {guide}
       />
       <div class="ringwrap">
