@@ -46,7 +46,12 @@ describe('stores/storage', () => {
 
   it('saveSettings → loadSettings 라운드트립', () => {
     const s = memStorage();
-    const next = { mute: true, vibrate: false, sensitivity: 'keen' as const };
+    const next = {
+      mute: true,
+      vibrate: false,
+      sensitivity: 'keen' as const,
+      showLandmarks: true,
+    };
     saveSettings(s, next);
     expect(loadSettings(s)).toEqual(next);
   });
