@@ -127,26 +127,32 @@
   // 활성 조건: 게임 화면 허용 + 설정 토글 ON + 스트림 有 + 저사양 폴백 아님.
   // fpsLevel이 최저 단계면 인식 fps 우선 → 블러 자동 스킵(원본 표시), 토글 상태는 유지.
   const MAX_FPS_LEVEL = FPS_INTERVALS.length - 1;
+  // 모바일(터치 기기)은 baseline 추론이 느려 fpsLevel이 최저로 사실상 고정 → 위 폴백이 상시 발동돼
+  // 블러가 영구 차단됨(TASK-020/BL-015). 모바일에선 fpsLevel 게이트를 우회해 토글을 존중한다.
+  // 데스크탑(마우스 환경)은 기존 저사양 폴백 유지.
+  const isCoarsePointer =
+    typeof window !== 'undefined' &&
+    window.matchMedia('(pointer: coarse)').matches;
   const blurActive = $derived(
     allowBlur &&
       app.settings.showBackgroundBlur &&
       camera.stream != null &&
-      camera.fpsLevel < MAX_FPS_LEVEL
+      (isCoarsePointer || camera.fpsLevel < MAX_FPS_LEVEL)
   );
 
   let blurCanvas = $state<HTMLCanvasElement | null>(null);
 
-  // 블러 합성 루프 — 인물 선명 / 배경 blur. 세그멘테이션 추론은 throttle(마스크 ~15fps),
-  // canvas 합성은 매 프레임. 거울 정합은 canvas CSS scaleX(-1)로 처리(내부는 원본 좌표).
+  // 인물 컷아웃 합성 루프 (BL-004 / TASK-020).
+  // 배경 블러는 CSS filter로 처리(.feed video) — Canvas 2D ctx.filter='blur()'는 iOS Safari에서
+  // 속성은 수용하나 drawImage 렌더에 적용되지 않아(가설 2 확정) 모바일 블러가 안 보였음.
+  // 이 캔버스는 마스크로 떠낸 *인물만* 선명하게 그려 블러된 배경 위에 올린다(ctx.filter 미사용).
   $effect(() => {
     if (!blurActive || !blurCanvas || !videoEl) return;
     const SEG_INTERVAL = 66; // ms — 마스크 갱신 빈도(~15fps)
-    const BLUR_PX = 10;
     let raf = 0;
     let alive = true;
     let lastSeg = 0;
     let mask: SegMask | null = null;
-    let off: HTMLCanvasElement | null = null; // 인물 추출 오프스크린
     let maskCv: HTMLCanvasElement | null = null; // 마스크 알파 오프스크린
 
     const loop = (t: number) => {
@@ -169,23 +175,15 @@
         if (m) mask = m;
       }
 
-      // 배경 레이어: 전체 블러
+      // 인물 레이어: 마스크로 인물만 선명하게(ctx.filter 미사용). 마스크 부재 시 투명 →
+      // 아래 CSS 블러 배경(.feed)이 그대로 비침.
       ctx.clearRect(0, 0, w, h);
-      ctx.filter = `blur(${BLUR_PX}px)`;
-      ctx.drawImage(v, 0, 0, w, h);
-      ctx.filter = 'none';
-
-      // 전경 레이어: 마스크로 인물만 선명하게 합성
       if (mask) {
-        off ||= document.createElement('canvas');
-        off.width = w;
-        off.height = h;
-        const octx = off.getContext('2d');
         maskCv ||= document.createElement('canvas');
         maskCv.width = mask.width;
         maskCv.height = mask.height;
         const mctx = maskCv.getContext('2d');
-        if (octx && mctx) {
+        if (mctx) {
           // 마스크 → 알파 이미지 (confidence[0] = 전경/인물 확률)
           const img = mctx.createImageData(mask.width, mask.height);
           const d = mask.data;
@@ -198,14 +196,11 @@
           }
           mctx.putImageData(img, 0, 0);
           // 선명 영상 → 인물 영역만 남김(destination-in)
-          octx.clearRect(0, 0, w, h);
-          octx.globalCompositeOperation = 'source-over';
-          octx.drawImage(v, 0, 0, w, h);
-          octx.globalCompositeOperation = 'destination-in';
-          octx.drawImage(maskCv, 0, 0, w, h);
-          octx.globalCompositeOperation = 'source-over';
-          // 블러 배경 위에 선명 인물 올림
-          ctx.drawImage(off, 0, 0, w, h);
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.drawImage(v, 0, 0, w, h);
+          ctx.globalCompositeOperation = 'destination-in';
+          ctx.drawImage(maskCv, 0, 0, w, h);
+          ctx.globalCompositeOperation = 'source-over';
         }
       }
     };
@@ -225,16 +220,18 @@
 
 <div class="cam" style:--col={col} style:border-radius="{radius}px">
   <!-- 실 카메라 거울 영상 (스트림 없을 땐 숨김 → 어두운 배경 폴백) -->
+  <!-- blurActive면 배경 블러를 CSS filter로 처리 (canvas ctx.filter는 iOS 미적용 — TASK-020) -->
   <video
     class="feed"
     class:on={camera.stream != null}
+    class:blurred={blurActive}
     bind:this={videoEl}
     autoplay
     playsinline
     muted
   ></video>
 
-  <!-- 배경 블러 합성 캔버스 (BL-004) — blurActive일 때만 video 위를 덮음 -->
+  <!-- 인물 컷아웃 캔버스 (BL-004) — blurActive일 때만 블러 배경 위에 선명한 인물을 덮음 -->
   <canvas class="blurfeed" class:on={blurActive} bind:this={blurCanvas}
   ></canvas>
 
@@ -402,10 +399,19 @@
     object-fit: cover;
     transform: scaleX(-1); /* 거울 모드 (PRD 10.4) */
     opacity: 0;
-    transition: opacity 0.3s var(--ease);
+    transition:
+      opacity 0.3s var(--ease),
+      filter 0.3s var(--ease);
   }
   .feed.on {
     opacity: 1;
+  }
+  /* 배경 블러 (BL-004 / TASK-020) — CSS filter로 처리(iOS Safari ctx.filter 미적용 회피).
+     blur가 가장자리를 투명하게 번지게 해 어두운 .cam 배경이 비치는 걸 scale로 살짝 덮는다.
+     인물은 위 .blurfeed 캔버스가 선명하게 덮으므로 이 레이어는 배경 전용. */
+  .feed.blurred {
+    filter: blur(12px);
+    transform: scaleX(-1) scale(1.08);
   }
   .blurfeed {
     position: absolute;
