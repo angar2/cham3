@@ -106,4 +106,13 @@
     border-radius: 6px;
     padding: 1px 5px;
   }
+
+  /* Plan B (TASK-019 I) — 모바일에서 방향 버튼 행 숨김. 세로 공간 확보 우선.
+     클릭 불가 표시 전용 + 내 인식 방향=카메라 인디케이터, 참봇 방향=캐릭터 연출로
+     별도 표시되어 정보 손실 없음. 데스크톱/태블릿은 현행 유지. */
+  @media (max-width: 767px) {
+    .row {
+      display: none;
+    }
+  }
 </style>
