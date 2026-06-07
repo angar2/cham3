@@ -1,5 +1,5 @@
 <script lang="ts">
-  // 컴퓨터 얼굴 플레이스홀더 — 원+점눈, 방향 따라 시선 이동 (cham-shared FacePlaceholder)
+  // 참봇 얼굴 플레이스홀더 — 원+점눈, 방향 따라 시선 이동 (cham-shared FacePlaceholder)
   import type { Dir } from '../../lib/design/dirs';
   import { dirRotate } from '../../lib/design/utils';
 

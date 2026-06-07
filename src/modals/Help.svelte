@@ -16,13 +16,13 @@
   <div class="row">
     <span class="k">수비</span>
     <span class="v"
-      ><b class="cy">고개</b>로 컴퓨터와 <b>다른</b> 방향을 향해 피하세요.</span
+      ><b class="cy">고개</b>로 참봇과 <b>다른</b> 방향을 향해 피하세요.</span
     >
   </div>
   <div class="row">
     <span class="k">공격</span>
     <span class="v"
-      ><b class="co">손</b>으로 컴퓨터와 <b>같은</b> 방향을 가리켜 맞히세요.</span
+      ><b class="co">손</b>으로 참봇과 <b>같은</b> 방향을 가리켜 맞히세요.</span
     >
   </div>
   <div class="row">

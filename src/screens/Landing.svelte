@@ -8,7 +8,7 @@
 
   let { onstart, onhelp }: { onstart?: () => void; onhelp?: () => void } =
     $props();
-  const TAGLINE = '고개와 손으로, 컴퓨터와 겨루는 참참참';
+  const TAGLINE = '고개와 손으로, 참봇과 겨루는 참참참';
 </script>
 
 <ChamStage color="var(--c-cyan)">
