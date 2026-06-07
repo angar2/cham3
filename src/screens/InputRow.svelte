@@ -1,5 +1,5 @@
 <script lang="ts">
-  // 방향 입력 행 — ◀ ● ▶ 클릭(또는 방향키) + 컴퓨터 수 CPU 뱃지 (cham-play InputRow)
+  // 방향 입력 행 — ◀ ● ▶ 클릭(또는 방향키) + 참봇 수 뱃지 (cham-play InputRow)
   import type { Dir } from '../lib/design/dirs';
 
   let {
@@ -38,7 +38,7 @@
       <span class="glyph">{glyph}</span>
       <span class="lab">{label}</span>
       {#if showComp && comp === k}
-        <span class="cpubadge">CPU</span>
+        <span class="cpubadge">참봇</span>
       {/if}
     </button>
   {/each}

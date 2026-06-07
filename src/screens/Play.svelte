@@ -201,8 +201,8 @@
           color={col}
           active={revealing}
           ring
-          label="컴퓨터"
-          sub={mode === 'attack' ? 'CPU · FACE' : 'CPU · HAND'}
+          label="참봇"
+          sub={mode === 'attack' ? '참봇 · FACE' : '참봇 · HAND'}
         >
           <CharacterSlot
             {mode}
@@ -260,8 +260,8 @@
             style:--c={col}
           >
             마지막 <b>“참!”</b>에 맞춰 {mode === 'attack'
-              ? '컴퓨터와 같은 방향'
-              : '컴퓨터와 다른 방향'}을 선택하세요
+              ? '참봇과 같은 방향'
+              : '참봇과 다른 방향'}을 선택하세요
           </span>
         {/if}
       </div>
