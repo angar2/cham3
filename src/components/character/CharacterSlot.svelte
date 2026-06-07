@@ -1,5 +1,5 @@
 <script lang="ts">
-  // 좌측 캐릭터 슬롯 — 수비=컴퓨터 손 / 공격=컴퓨터 얼굴 (cham-shared CharacterPlaceholder)
+  // 좌측 캐릭터 슬롯 — 수비=참봇 손 / 공격=참봇 얼굴 (cham-shared CharacterPlaceholder)
   // 교체 가능 슬롯: 외부 에셋 도착 시 clip(idle/beat/decide_*) 매핑에 실 애니 연결 (PRD 8.7).
   import type { Dir } from '../../lib/design/dirs';
   import type { Mode } from '../../lib/design/utils';

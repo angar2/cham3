@@ -24,7 +24,7 @@ const NEUTRAL_TICK_MS = 50;
 
 class RoundStore {
   state = $state<RoundState>('IDLE');
-  comp = $state<Dir>('C'); // 컴퓨터 선택(라운드 시작 시 확정)
+  comp = $state<Dir>('C'); // 참봇 선택(라운드 시작 시 확정)
   beat = $state(0); // 0=대기 1·2="참!" 3="참!!"
   result = $state<Outcome | null>(null); // 직전 라운드 판정
   milestone = $state(false); // 콤보 마일스톤 연출 플래그
@@ -85,7 +85,7 @@ class RoundStore {
     this.runRound();
   }
 
-  // 컴퓨터 방향 균등 확률 선택 (rng 주입 — 테스트 결정성).
+  // 참봇 방향 균등 확률 선택 (rng 주입 — 테스트 결정성).
   private pickComputer(rng: () => number = Math.random): Dir {
     return DIRS[Math.floor(rng() * DIRS.length)];
   }
