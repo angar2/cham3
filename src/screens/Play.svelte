@@ -294,6 +294,8 @@
     display: flex;
     flex-direction: column;
     padding: clamp(10px, 2vmin, 18px);
+    /* BL-009 — 방향 버튼이 화면 바닥에 붙지 않게 하단 여백 확대 */
+    padding-bottom: clamp(22px, 4vh, 44px);
     gap: clamp(6px, 1.4vh, 12px);
   }
   .flash {
@@ -374,7 +376,7 @@
     gap: clamp(8px, 2vw, 28px);
   }
   .game-panel {
-    flex: 55;
+    flex: 50;
     min-width: 0;
     min-height: 0;
     display: flex;
@@ -385,7 +387,7 @@
     position: relative;
   }
   .cam-panel {
-    flex: 45;
+    flex: 50;
     min-width: 0;
     min-height: 0;
     display: flex;
@@ -476,7 +478,8 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: clamp(8px, 1.4vh, 14px);
+    /* BL-008 — 결과 메시지 박스와 방향 버튼 사이 간격 확대 */
+    gap: clamp(16px, 3vh, 28px);
     z-index: 7;
   }
   .banner-slot {
