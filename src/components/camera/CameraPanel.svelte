@@ -1,7 +1,6 @@
 <script lang="ts">
   // 카메라 패널 — 실 거울 스트림 + MediaPipe 랜드마크 오버레이 + 뱃지/랜드마크 토글/방향 인디케이터
   // (cham-shared CameraPanel). 스트림 없을 땐 placeholder 폴백. 방향 분류는 camera.dir로 라이브 연결(Stage 4).
-  import type { Snippet } from 'svelte';
   import type { Dir } from '../../lib/design/dirs';
   import { modeColor, dirShift, type Mode } from '../../lib/design/utils';
   import DirIndicator from '../game/DirIndicator.svelte';
@@ -25,7 +24,6 @@
     showLandmarks = true,
     allowBlur = false,
     radius = 14,
-    guide,
   }: {
     mode: Mode;
     user?: Dir;
@@ -36,7 +34,6 @@
     showLandmarks?: boolean;
     allowBlur?: boolean; // 게임 화면(Play)만 배경 블러 허용 (BL-004) — 보정 화면은 false
     radius?: number;
-    guide?: Snippet;
   } = $props();
 
   const col = $derived(modeColor(mode));
@@ -351,8 +348,6 @@
       {/if}
     </div>
   {/if}
-
-  {@render guide?.()}
 </div>
 
 <style>
