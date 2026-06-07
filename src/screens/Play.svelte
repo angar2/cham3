@@ -223,7 +223,7 @@
       <!-- 카메라 패널 (PC/태블릿 우 45 · 모바일 아래) -->
       <section class="cam-panel">
         <div class="cam" style:--edge={recog === 'ok' ? col : 'var(--c-amber)'}>
-          <CameraPanel {mode} {recog} {phase} radius={20} />
+          <CameraPanel {mode} {recog} {phase} radius={20} allowBlur />
         </div>
         <div class="me-caption">
           <div class="me-label">나</div>

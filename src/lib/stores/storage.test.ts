@@ -51,6 +51,7 @@ describe('stores/storage', () => {
       vibrate: false,
       sensitivity: 'keen' as const,
       showLandmarks: true,
+      showBackgroundBlur: true,
     };
     saveSettings(s, next);
     expect(loadSettings(s)).toEqual(next);
@@ -69,5 +70,22 @@ describe('stores/storage', () => {
     const s = memStorage();
     s.setItem('cham3.settings', '{not valid json');
     expect(loadSettings(s)).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it('showBackgroundBlur: 기본값 false', () => {
+    expect(DEFAULT_SETTINGS.showBackgroundBlur).toBe(false);
+    expect(loadSettings(memStorage()).showBackgroundBlur).toBe(false);
+  });
+
+  it('showBackgroundBlur: 누락된 기존 저장값은 false로 병합', () => {
+    const s = memStorage();
+    // BL-004 이전 버전 사용자 — showBackgroundBlur 키 없음
+    s.setItem(
+      'cham3.settings',
+      JSON.stringify({ mute: true, showLandmarks: true })
+    );
+    const r = loadSettings(s);
+    expect(r.showBackgroundBlur).toBe(false);
+    expect(r.showLandmarks).toBe(true);
   });
 });

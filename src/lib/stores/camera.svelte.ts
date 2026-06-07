@@ -8,6 +8,7 @@ import {
   disposeLandmarkers,
   preloadVision,
 } from '../recognition/landmarker';
+import { disposeSegmenter } from '../recognition/segmenter';
 import { nextLoadStatus, type LoadStatus } from '../recognition/loadStatus';
 import { faceYaw, classifyYaw } from '../recognition/yaw';
 import { handDir } from '../recognition/handDir';
@@ -45,6 +46,7 @@ class CameraStore {
   detected = $state(false); // 얼굴/손 검출 여부 (인식 뱃지용)
   dir = $state<Dir | null>(null); // 실시간 감지 방향 (◀●▶ 인디케이터 — PRD 6.4)
   loadStatus = $state<LoadStatus>('idle'); // 인식 런타임 프리로드 상태 (랜딩)
+  fpsLevel = $state(0); // 적응형 추론 단계(0=최고 fps ~ 최댓값=최저) — 배경 블러 저사양 폴백 판단용 (BL-004)
 
   // 보정 상태 (PRD S4) — 수비 yaw 0점 / 자동 임계값 / 민감도 단계
   calibCenter = $state(0); // 보정 정면 yaw(0점)
@@ -81,6 +83,7 @@ class CameraStore {
   stop(): void {
     this.stopLoop();
     disposeLandmarkers();
+    disposeSegmenter();
     stopStream(this.stream);
     this.stream = null;
     this.status = 'idle';
@@ -148,6 +151,7 @@ class CameraStore {
       this.adaptive = adapt(this.adaptive, performance.now() - t0);
       this.detectInterval = intervalForLevel(this.adaptive.level);
       if (this.adaptive.level !== prevLevel) {
+        this.fpsLevel = this.adaptive.level; // 배경 블러 저사양 폴백 구독용 (BL-004)
         console.info(
           `[camera-store] fps 적응 단계 ${prevLevel}→${this.adaptive.level} (간격 ${this.detectInterval.toFixed(1)}ms)`
         );
@@ -243,6 +247,7 @@ class CameraStore {
     this.dirBuffer = [];
     this.adaptive = createAdaptiveState();
     this.detectInterval = FPS_INTERVALS[0];
+    this.fpsLevel = 0;
   }
 }
 
