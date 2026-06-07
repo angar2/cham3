@@ -52,6 +52,12 @@
     border: 1.5px solid var(--c-border);
     transition: all 0.2s;
   }
+  /* 모바일 — 카드 패딩 압축으로 세로 적층 높이 절약(G, TASK-019) */
+  @media (max-width: 767px) {
+    .card {
+      padding: 16px 18px;
+    }
+  }
   .card.on {
     background: color-mix(in srgb, var(--c) 12%, transparent);
     border-color: var(--c);

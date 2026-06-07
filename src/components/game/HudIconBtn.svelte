@@ -25,4 +25,12 @@
     color: var(--c-muted);
     cursor: pointer;
   }
+
+  /* 모바일 — HUD 1행 폭 확보 위해 버튼 축소 (TASK-019 A) */
+  @media (max-width: 767px) {
+    .hudbtn {
+      width: 32px;
+      height: 32px;
+    }
+  }
 </style>

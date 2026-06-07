@@ -49,6 +49,18 @@
     display: grid;
     place-items: center;
   }
+  /* 모바일 — 참봇 무대(ring) 축소로 세로 절약, 카메라에 공간 양보 (TASK-019 D) */
+  @media (max-width: 767px) {
+    .stage {
+      width: clamp(104px, 30vmin, 148px);
+      height: clamp(104px, 30vmin, 148px);
+    }
+    /* "참봇 · HAND/FACE" 보조 캡션 숨김 — 세로 공간 절약 (TASK-019).
+       모드 무관(.sub 자체 숨김)이라 공격모드 "참봇 · FACE"도 반영. */
+    .sub {
+      display: none;
+    }
+  }
   .ring {
     position: absolute;
     border-radius: 50%;

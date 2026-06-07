@@ -82,6 +82,29 @@
     }
   });
 
+  // 비디오 실제 해상도 추적 — 랜드마크 SVG를 영상(object-fit:cover)과 동일 비율/crop으로
+  // 정합. 카메라 박스가 눌려도 점 분포가 실제 얼굴을 따라가게 (TASK-019).
+  let vidW = $state(0);
+  let vidH = $state(0);
+  $effect(() => {
+    const v = videoEl;
+    if (!v) return;
+    const read = () => {
+      vidW = v.videoWidth || 0;
+      vidH = v.videoHeight || 0;
+    };
+    read();
+    v.addEventListener('loadedmetadata', read);
+    v.addEventListener('resize', read);
+    return () => {
+      v.removeEventListener('loadedmetadata', read);
+      v.removeEventListener('resize', read);
+    };
+  });
+  // 비디오 메타 도착 전 폴백 100×100(정사각)
+  const lmW = $derived(vidW || 100);
+  const lmH = $derived(vidH || 100);
+
   // video 요소를 store에 등록 + 스트림 들어오면 추론 루프 구동. 언마운트 시 정지.
   $effect(() => {
     camera.attachVideo(videoEl);
@@ -220,13 +243,13 @@
     <svg
       class="overlay live"
       class:dim={!camera.detected}
-      viewBox="0 0 100 100"
-      preserveAspectRatio="none"
+      viewBox="0 0 {lmW} {lmH}"
+      preserveAspectRatio="xMidYMid slice"
       aria-hidden="true"
     >
       {#if drawLandmarks}
         {#each camera.landmarks as p, i (i)}
-          <circle class="ldot" cx={p.x * 100} cy={p.y * 100} r="0.7" />
+          <circle class="ldot" cx={p.x * lmW} cy={p.y * lmH} r={lmW * 0.007} />
         {/each}
       {/if}
     </svg>
@@ -327,7 +350,11 @@
     <!-- 우상단 통합 토글 카드 (배치 B) — 랜드마크 표시 + 배경 블러. 그리기/합성만 토글, 인식은 상시 동작 -->
     <div class="toggle-card">
       <div class="toggle-row">
-        <span class="tg-label">랜드마크 표시</span>
+        <span class="tg-label"
+          ><span class="lab-full">랜드마크 표시</span><span class="lab-short"
+            >랜드마크</span
+          ></span
+        >
         <Toggle
           on={app.settings.showLandmarks}
           color={col}
@@ -337,7 +364,11 @@
       </div>
       {#if allowBlur}
         <div class="toggle-row">
-          <span class="tg-label">배경 블러</span>
+          <span class="tg-label"
+            ><span class="lab-full">배경 블러</span><span class="lab-short"
+              >배경블러</span
+            ></span
+          >
           <Toggle
             on={app.settings.showBackgroundBlur}
             color={col}
@@ -514,5 +545,44 @@
   }
   .toggle-card :global(.toggle.on .knob) {
     left: 13px;
+  }
+
+  /* 라벨 반응형 — 기본(데스크톱)은 전체 텍스트 */
+  .lab-short {
+    display: none;
+  }
+
+  /* 모바일 컴팩트(TASK-019 C) — 좁은 카메라 박스에 토글 카드 수납(잘림 0):
+     라벨 축약 + 폰트·간격·토글 축소 */
+  @media (max-width: 767px) {
+    .toggle-card {
+      top: 10px;
+      right: 10px;
+      gap: 6px;
+      padding: 7px 8px;
+    }
+    .toggle-row {
+      gap: 9px;
+    }
+    .tg-label {
+      font-size: 9.5px;
+    }
+    .lab-full {
+      display: none;
+    }
+    .lab-short {
+      display: inline;
+    }
+    .toggle-card :global(.toggle) {
+      width: 26px;
+      height: 15px;
+    }
+    .toggle-card :global(.toggle .knob) {
+      width: 11px;
+      height: 11px;
+    }
+    .toggle-card :global(.toggle.on .knob) {
+      left: 12px;
+    }
   }
 </style>

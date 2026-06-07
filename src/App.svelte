@@ -147,9 +147,18 @@
   /* 반응형 루트 — 뷰포트를 꽉 채움(레터박스 없음). 각 화면이 ChamStage로 자체 배경/레이아웃. */
   .viewport {
     position: fixed;
-    inset: 0;
+    top: 0;
+    left: 0;
+    width: 100%;
+    /* 동적 뷰포트 — 모바일 주소창 변화 반영, 하단 콘텐츠 가림 방지 (TASK-019 E).
+       100dvh 미지원 구형 브라우저는 100vh로 폴백. */
+    height: 100vh;
+    height: 100dvh;
     background: var(--c-bg);
     overflow: hidden;
+    /* 노치/홈바 안전영역 — 전역 단일 적용점 (TASK-019 E) */
+    padding: env(safe-area-inset-top) env(safe-area-inset-right)
+      env(safe-area-inset-bottom) env(safe-area-inset-left);
   }
   .stage {
     width: 100%;

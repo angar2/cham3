@@ -25,7 +25,7 @@
   <div
     class="panel cham-modalin"
     style:--c={color}
-    style:width="{width}px"
+    style:--w="{width}px"
     role="dialog"
     aria-label={title}
     tabindex="-1"
@@ -47,15 +47,20 @@
     position: absolute;
     inset: 0;
     z-index: 60;
-    display: grid;
-    place-items: center;
+    /* flex 중앙정렬 — grid place-items는 panel이 영역보다 크면 좌측 정렬 후
+       우측으로 넘쳐 잘림. flex center는 panel이 커도 중앙 유지 (TASK-019) */
+    display: flex;
+    align-items: center;
+    justify-content: center;
     background: color-mix(in srgb, #06101c 74%, transparent);
-    padding: 20px;
+    padding: 16px;
   }
   .panel {
-    width: 440px;
-    max-width: 92%;
-    max-height: 88%;
+    /* viewport 안에 가둠 — width prop은 max-width 상한으로만(데스크톱),
+       모바일은 100%(=화면-패딩)로 축소 (TASK-019 모달 잘림 수정) */
+    width: 100%;
+    max-width: var(--w, 440px);
+    max-height: 100%;
     overflow-y: auto;
     background: var(--c-panel);
     border: 1px solid color-mix(in srgb, var(--c) 40%, transparent);

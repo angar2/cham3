@@ -87,6 +87,15 @@
   const charClip = $derived(clipForState(round.state, comp, beat));
   const charDir = $derived<Dir>(charClip.startsWith('decide') ? comp : 'C');
 
+  // 모바일에선 참봇 캐릭터를 축소해 카메라에 세로 공간 양보 (TASK-019 D)
+  let vw = $state(typeof window !== 'undefined' ? window.innerWidth : 1024);
+  $effect(() => {
+    const onResize = () => (vw = window.innerWidth);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  });
+  const charSize = $derived(vw <= 767 ? 92 : 138);
+
   // 사운드 트리거 — 박자(참/참!!) (PRD 8.4/8.6)
   let prevBeat = 0;
   $effect(() => {
@@ -145,7 +154,7 @@
         <div class="heart-pill"><Hearts count={game.lives} size={16} /></div>
       </div>
       <div class="spacer"></div>
-      <div class="hud-right">
+      <div class="hud-stats">
         <div class="stat-pill">
           <span class="lab">COMBO</span>
           <span class="num" class:hot={game.combo > 0}
@@ -156,6 +165,8 @@
           <span class="lab">BEST</span>
           <span class="num best">{String(game.best).padStart(2, '0')}</span>
         </div>
+      </div>
+      <div class="hud-btns">
         <HudIconBtn label="도움말" onclick={onhelp}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
             <circle
@@ -224,7 +235,7 @@
           <CharacterSlot
             {mode}
             dir={charDir}
-            size={138}
+            size={charSize}
             clip={charClip}
             {beat}
           />
@@ -321,7 +332,8 @@
     z-index: 8;
   }
   .hud-left,
-  .hud-right {
+  .hud-stats,
+  .hud-btns {
     display: flex;
     align-items: center;
     gap: clamp(6px, 1vw, 10px);
@@ -560,16 +572,53 @@
 
   /* ── 모바일 (<768, 세로) — 상하분할 + 컨트롤 최소화 (PRD 9.6) ── */
   @media (max-width: 767px) {
+    /* 하단 여백 축소 — InputRow 숨김 + safe-area(App)로 BL-009의 큰 padding-bottom
+       불필요. 메시지 아래 여백 줄여 카메라 세로 확보 (TASK-019) */
+    .play {
+      padding-left: 8px;
+      padding-right: 8px;
+      padding-bottom: clamp(8px, 1.5vh, 16px);
+    }
+    /* HUD 1행 — 칩 축소해 모드·하트·COMBO·BEST를 좌측, 도움말·일시정지를 우측에
+       한 줄로 배치(세로 공간 확보 → 카메라 확대). (A, TASK-019) */
+    .hud {
+      gap: 6px; /* 1행 그룹 간격 (nowrap은 flex 기본값) */
+    }
+    .hud-stats {
+      order: 1; /* 모드·하트 옆(좌측 그룹)으로 합류 */
+    }
+    .spacer {
+      order: 2;
+    }
+    .hud-btns {
+      order: 3;
+    }
+    .hud-left,
+    .hud-stats,
+    .hud-btns {
+      gap: 6px;
+    }
+    /* 무대 세로 + 카메라(위)/참봇·chant(아래) 스왑 (D+H, TASK-019) */
     .stage-main {
       flex-direction: column;
       gap: clamp(4px, 1.4vh, 10px);
     }
-    .game-panel,
     .cam-panel {
-      flex: 1;
+      order: 1;
+      flex: 1 1 auto; /* 카메라가 핵심 입력 — 남은 세로 확보 (min-height:0은 기본 규칙서 상속) */
     }
-    /* VS 구분을 가로선으로 전환 */
+    .game-panel {
+      order: 3;
+      flex: 0 0 auto; /* 참봇+chant는 콘텐츠 크기만 — 카메라에 공간 양보 */
+    }
+    /* chant 높이를 "참!!"(.big, clamp 46~80) 기준으로 고정 — 참!→참!! 전환 시
+       chant가 늘어나며 위쪽 카메라가 출렁이던 문제 방지. 항상 .big을 수용하는 값(9vmin > 8vmin). (B, TASK-019) */
+    .chant {
+      min-height: clamp(48px, 9vmin, 66px);
+    }
+    /* VS 구분: 가운데(order 2) + 가로선 전환 */
     .vs-divider {
+      order: 2;
       flex-direction: row;
       gap: 10px;
     }
@@ -584,18 +633,26 @@
       );
     }
     .cam {
-      max-width: min(86vw, 52vh);
+      /* 참봇·캡션과 공존하며 정사각 유지 (TASK-019 D) */
+      max-width: min(82vw, 48vh);
     }
-    /* HUD 좁은 화면 압축 */
-    .hud-left,
-    .hud-right {
-      gap: 6px;
-    }
+    /* COMBO·BEST 칩 축소 — 1행 합류 위해 패딩·폰트 줄임 */
     .stat-pill {
-      padding: 5px 9px;
+      padding: 4px 8px;
+      gap: 5px;
     }
+    .stat-pill .lab {
+      font-size: 8px;
+    }
+    .stat-pill .num {
+      font-size: 14px;
+    }
+    /* 모드뱃지 — 1행 폭 압박에 텍스트가 세로로 깨지지 않게 폰트 축소 + 줄바꿈/축소 방지 */
     .modebadge {
-      padding: 6px 10px;
+      padding: 6px 9px;
+      font-size: 11px;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
     /* 하단 보조 안내·캡션 최소화 */
     .me-sub {
