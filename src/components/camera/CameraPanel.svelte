@@ -1,11 +1,13 @@
 <script lang="ts">
-  // 카메라 패널 — 실 거울 스트림 + MediaPipe 랜드마크 오버레이 + 뱃지/MIRROR/방향 인디케이터
+  // 카메라 패널 — 실 거울 스트림 + MediaPipe 랜드마크 오버레이 + 뱃지/랜드마크 토글/방향 인디케이터
   // (cham-shared CameraPanel). 스트림 없을 땐 placeholder 폴백. 방향 분류는 camera.dir로 라이브 연결(Stage 4).
   import type { Snippet } from 'svelte';
   import type { Dir } from '../../lib/design/dirs';
   import { modeColor, dirShift, type Mode } from '../../lib/design/utils';
   import DirIndicator from '../game/DirIndicator.svelte';
+  import Toggle from '../ui/Toggle.svelte';
   import { camera } from '../../lib/stores/camera.svelte';
+  import { app } from '../../lib/stores/app.svelte';
 
   let {
     mode,
@@ -87,6 +89,11 @@
 
   // 인식 뱃지 상태 — 실 스트림이면 검출 여부, 아니면 데모 prop.
   const searching = $derived(camera.stream ? !camera.detected : recog !== 'ok');
+
+  // 라이브 랜드마크 그리기 = 화면 허용(showLandmarks prop — 보정화면은 false, TASK-011)
+  //   AND 사용자 토글(app.settings.showLandmarks — 게임 화면 우측 상단 스위치, 기본 off).
+  // → 게임 화면은 토글 따름, 보정 화면은 항상 숨김(준비 카운트다운 가독성).
+  const drawLandmarks = $derived(showLandmarks && app.settings.showLandmarks);
 </script>
 
 <div class="cam" style:--col={col} style:border-radius="{radius}px">
@@ -109,7 +116,7 @@
       preserveAspectRatio="none"
       aria-hidden="true"
     >
-      {#if showLandmarks}
+      {#if drawLandmarks}
         {#each camera.landmarks as p, i (i)}
           <circle class="ldot" cx={p.x * 100} cy={p.y * 100} r="0.7" />
         {/each}
@@ -208,8 +215,17 @@
       <span class="led"></span>
       {searching ? '찾는 중' : '인식됨'}
     </div>
-    <div class="mirror">● MIRROR</div>
     <DirIndicator dir={indicatorDir} color={col} live={!searching} />
+    <!-- 랜드마크 표시 토글 (기본 off) — 그리기만 토글, 인식은 상시 동작 -->
+    <div class="ldmk-toggle">
+      <span class="ldmk-label">랜드마크 표시</span>
+      <Toggle
+        on={app.settings.showLandmarks}
+        color={col}
+        label="랜드마크 표시"
+        onchange={(v) => app.updateSettings({ showLandmarks: v })}
+      />
+    </div>
   {/if}
 
   {@render guide?.()}
@@ -325,15 +341,38 @@
     box-shadow: 0 0 8px var(--c-amber);
     animation: chamBlink 1s infinite;
   }
-  .mirror {
+  .ldmk-toggle {
     position: absolute;
     top: 12px;
     right: 12px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 11px; /* .badge와 동일 box 메트릭 → 높이 일치 */
+    border-radius: var(--r-pill);
+    background: color-mix(in srgb, var(--c-panel-2) 72%, transparent);
+    border: 1px solid var(--c-border);
+  }
+  .ldmk-label {
     font-family: var(--f-mono);
     font-weight: 600;
-    font-size: 10px;
+    font-size: 12px; /* .badge와 동일 */
     color: var(--c-muted);
-    letter-spacing: 0.12em;
-    opacity: 0.8;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+  /* 공용 Toggle을 뱃지 높이에 맞춰 이 컨테이너 한정으로 축소 (원본 46x27 불변) */
+  .ldmk-toggle :global(.toggle) {
+    width: 30px;
+    height: 17px;
+  }
+  .ldmk-toggle :global(.toggle .knob) {
+    width: 13px;
+    height: 13px;
+    top: 50%;
+    transform: translateY(-50%); /* top:2px 고정 대신 수직 중앙 정렬 */
+  }
+  .ldmk-toggle :global(.toggle.on .knob) {
+    left: 13px;
   }
 </style>
