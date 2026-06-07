@@ -7,6 +7,7 @@ export interface Settings {
   mute: boolean;
   vibrate: boolean;
   sensitivity: Sensitivity;
+  showLandmarks: boolean; // 게임 화면 라이브 랜드마크 오버레이 표시 여부 (기본 off)
 }
 
 const LS_BEST = 'cham3.best';
@@ -16,6 +17,7 @@ export const DEFAULT_SETTINGS: Settings = {
   mute: false,
   vibrate: true,
   sensitivity: 'normal',
+  showLandmarks: false,
 };
 
 export function loadBest(storage: Storage): number {
