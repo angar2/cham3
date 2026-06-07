@@ -21,6 +21,8 @@ const VOID_RESTART_MS = 900; // 무효 후 재시작 안내 시간
 const MAX_VOID_STREAK = 3; // 연속 무효 허용 한도 (PRD 7.4.1)
 const NEUTRAL_HOLD_MS = 400; // 자세 복귀 안정 시간 (PRD 7.6)
 const NEUTRAL_TICK_MS = 50;
+const PREP_MS = 3000; // Play 진입 준비 텀 (BL-012)
+const PREP_TICK_MS = 80; // 준비 게이트 polling 간격
 
 class RoundStore {
   state = $state<RoundState>('IDLE');
@@ -29,12 +31,14 @@ class RoundStore {
   result = $state<Outcome | null>(null); // 직전 라운드 판정
   milestone = $state(false); // 콤보 마일스톤 연출 플래그
   voidStreak = $state(0); // 연속 무효 횟수
+  preparing = $state(false); // Play 진입 준비 텀 진행 중 (정면 응시 게이팅 통과 — BL-012)
 
   // 비반응 런타임 핸들
   private token = 0; // roundToken — 모든 비동기 콜백 진입 시 일치 검사
   private timers: ReturnType<typeof setTimeout>[] = [];
   private captureIv: ReturnType<typeof setInterval> | null = null;
   private gapIv: ReturnType<typeof setInterval> | null = null;
+  private prepIv: ReturnType<typeof setInterval> | null = null; // 준비 텀 게이트 (BL-012)
   private prevState: RoundState = 'IDLE';
   private paused = false; // 모달 오픈 등 사용자 일시정지 (BL-014)
 
@@ -71,6 +75,10 @@ class RoundStore {
       clearInterval(this.gapIv);
       this.gapIv = null;
     }
+    if (this.prepIv != null) {
+      clearInterval(this.prepIv);
+      this.prepIv = null;
+    }
   }
 
   // 플레이 진입 — 보정(Calibrate 화면) 완료 후 호출. 깨끗이 리셋 후 첫 라운드 시작
@@ -81,10 +89,45 @@ class RoundStore {
     this.paused = false;
     this.state = 'IDLE';
     this.voidStreak = 0;
+    this.preparing = false;
     this.go('start'); // IDLE→CALIBRATING
     this.go('calibrated'); // →ROUND_READY
-    console.info('[round] 플레이 진입 — 첫 라운드');
-    this.runRound();
+    console.info('[round] 플레이 진입 — 준비 텀 대기');
+    this.startPrepare(this.token); // 정면 응시 게이팅 후 준비 텀 → 첫 라운드 (BL-012)
+  }
+
+  // 준비 텀 (BL-012) — Play 진입 직후 곧바로 시작하지 않고, 정면(중립) 응시가 확정되면
+  // PREP_MS 동안 준비 표시 후 첫 라운드. 미응시면 보류(준비 시작 X). 준비 중 정면이 풀리면
+  // 멈췄다가 복귀 시 다시 진행. ROUND_READY 상태를 유지하며 게이팅만 입힌다.
+  private startPrepare(t: number): void {
+    let readySince = 0;
+    this.prepIv = setInterval(() => {
+      if (t !== this.token) {
+        if (this.prepIv != null) clearInterval(this.prepIv);
+        return;
+      }
+      const neutral = camera.dir === 'C'; // 정면(수비) / 손 중립(공격)
+      if (!neutral) {
+        // 정면 미응시 — 준비 보류 (Play가 안내 표시)
+        if (this.preparing) console.info('[round] 준비 중 정면 풀림 — 보류');
+        readySince = 0;
+        this.preparing = false;
+        return;
+      }
+      if (readySince === 0) {
+        readySince = performance.now();
+        this.preparing = true; // 준비 표시 시작
+        console.info('[round] 정면 응시 — 준비 텀 시작');
+      } else if (performance.now() - readySince >= PREP_MS) {
+        if (this.prepIv != null) {
+          clearInterval(this.prepIv);
+          this.prepIv = null;
+        }
+        this.preparing = false;
+        console.info('[round] 준비 완료 — 첫 라운드');
+        this.runRound();
+      }
+    }, PREP_TICK_MS);
   }
 
   // 참봇 방향 균등 확률 선택 (rng 주입 — 테스트 결정성).
@@ -252,6 +295,7 @@ class RoundStore {
     this.go('exit'); // →IDLE
     this.beat = 0;
     this.result = null;
+    this.preparing = false;
     console.info('[round] 나가기');
   }
 }

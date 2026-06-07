@@ -34,8 +34,8 @@
       const t = setTimeout(() => ondone?.(), 500);
       return () => clearTimeout(t);
     }
-    // 검출 게이트(TASK-011) — 얼굴/손이 인식된 상태에서만 카운트 진행.
-    // 미검출이면 타이머를 걸지 않아 카운트 멈춤(일시정지). camera.detected가
+    // 검출 게이트(BL-011) — 얼굴/손이 화면에 검출된 상태에서만 카운트 진행.
+    // 미검출이면 타이머를 걸지 않아 카운트 멈춤(일시정지). camera.detected(boolean)가
     // 의존이라 false→true 시 effect 재실행되며 멈춘 숫자에서 이어서 진행(리셋 X).
     if (!camera.detected) return;
     const t = setTimeout(() => count--, 850);
@@ -44,16 +44,6 @@
 
   const progress = $derived((3 - count) / 3);
 </script>
-
-{#snippet guide()}
-  <div class="guide">
-    <div
-      class="guideframe"
-      class:square={mode === 'attack'}
-      style:--c={col}
-    ></div>
-  </div>
-{/snippet}
 
 <ChamStage color={col}>
   <TopBack label="취소" onback={oncancel} />
@@ -65,8 +55,8 @@
       </div>
       <div class="hint">
         {mode === 'attack'
-          ? '손이 가이드 안에 들어오면 시작해요'
-          : '얼굴이 가이드 안에 들어오면 시작해요'}
+          ? '손이 화면에 보이면 시작해요'
+          : '얼굴이 화면에 보이면 시작해요'}
       </div>
     </div>
     <div class="campanel" style:--c={col}>
@@ -78,15 +68,17 @@
         radius={16}
         showChrome={false}
         showLandmarks={false}
-        {guide}
       />
       <div class="ringwrap">
         <ProgressRing {progress} size={140} color={col}>
-          {#key count}
-            <span class="count cham-count" style:--c={col}
-              >{count > 0 ? count : '시작!'}</span
-            >
-          {/key}
+          <!-- 카운트 숫자는 얼굴/손 인식(detected) 후부터 표시 — 미검출 시 숨김 -->
+          {#if camera.detected}
+            {#key count}
+              <span class="count cham-count" style:--c={col}
+                >{count > 0 ? count : '시작!'}</span
+              >
+            {/key}
+          {/if}
         </ProgressRing>
       </div>
     </div>
@@ -180,23 +172,5 @@
   .status.searching .dot {
     background: var(--c-muted);
     box-shadow: none;
-  }
-  .guide {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    pointer-events: none;
-  }
-  .guideframe {
-    width: 44%;
-    height: 64%;
-    border-radius: 50%;
-    border: 2px dashed color-mix(in srgb, var(--c) 70%, transparent);
-  }
-  .guideframe.square {
-    width: 40%;
-    height: 60%;
-    border-radius: var(--r-lg);
   }
 </style>
