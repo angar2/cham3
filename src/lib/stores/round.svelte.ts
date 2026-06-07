@@ -200,12 +200,7 @@ class RoundStore {
     }, NEUTRAL_TICK_MS);
   }
 
-  // 다음 판 — 버튼(수동) 또는 자세 복귀(자동) 공통 진입.
-  nextRound(): void {
-    if (this.state !== 'ROUND_GAP') return;
-    this.resume(this.token);
-  }
-
+  // 다음 판 — 자세 복귀(자동) 진입. ROUND_GAP에서 중립 0.4s 유지 시 startGap이 호출.
   private resume(t: number): void {
     if (t !== this.token) return;
     if (this.gapIv != null) {
