@@ -8,6 +8,7 @@ export interface Settings {
   vibrate: boolean;
   sensitivity: Sensitivity;
   showLandmarks: boolean; // 게임 화면 라이브 랜드마크 오버레이 표시 여부 (기본 off)
+  showBackgroundBlur: boolean; // 게임 화면 배경 블러(셀피 세그멘테이션) 표시 여부 (기본 off)
 }
 
 const LS_BEST = 'cham3.best';
@@ -18,6 +19,7 @@ export const DEFAULT_SETTINGS: Settings = {
   vibrate: true,
   sensitivity: 'normal',
   showLandmarks: false,
+  showBackgroundBlur: false,
 };
 
 export function loadBest(storage: Storage): number {
