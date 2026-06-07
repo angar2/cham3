@@ -14,6 +14,7 @@
     recog = 'ok',
     phase = 'ready',
     showChrome = true,
+    showLandmarks = true,
     radius = 14,
     guide,
   }: {
@@ -23,6 +24,7 @@
     recog?: 'ok' | 'searching';
     phase?: string;
     showChrome?: boolean;
+    showLandmarks?: boolean;
     radius?: number;
     guide?: Snippet;
   } = $props();
@@ -107,9 +109,11 @@
       preserveAspectRatio="none"
       aria-hidden="true"
     >
-      {#each camera.landmarks as p, i (i)}
-        <circle class="ldot" cx={p.x * 100} cy={p.y * 100} r="0.7" />
-      {/each}
+      {#if showLandmarks}
+        {#each camera.landmarks as p, i (i)}
+          <circle class="ldot" cx={p.x * 100} cy={p.y * 100} r="0.7" />
+        {/each}
+      {/if}
     </svg>
   {:else}
     <svg
