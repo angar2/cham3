@@ -130,4 +130,18 @@
     flex-wrap: wrap;
     justify-content: center;
   }
+
+  /* 모바일 — stat 고정폭(130px×3=잘림) 제거하고 균등분배(F, TASK-019) */
+  @media (max-width: 767px) {
+    .stats {
+      gap: 10px;
+      width: 100%;
+    }
+    .stat {
+      width: auto;
+      flex: 1;
+      min-width: 0;
+      padding: 16px 8px;
+    }
+  }
 </style>

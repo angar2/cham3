@@ -105,6 +105,15 @@
     flex-wrap: wrap;
     justify-content: center;
   }
+  /* 모바일 — 카드 세로적층 시 간격 압축으로 세로 넘침 방지(G, TASK-019) */
+  @media (max-width: 767px) {
+    .wrap {
+      gap: 16px;
+    }
+    .cards {
+      gap: 12px;
+    }
+  }
   .permhint {
     display: inline-flex;
     align-items: center;
