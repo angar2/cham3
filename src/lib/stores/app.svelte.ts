@@ -4,7 +4,6 @@ import type { Mode } from '../design/utils';
 
 export type Screen =
   | 'landing'
-  | 'permission'
   | 'denied'
   | 'mode'
   | 'calibrate'
