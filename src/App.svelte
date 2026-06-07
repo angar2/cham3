@@ -59,6 +59,14 @@
     }
   });
 
+  // 모달 오픈 중 게임 루프 정지 (BL-014). pause/help/settings 어느 모달이 떠도 정지,
+  // 모달 전부 닫히면 현재 라운드를 처음부터 재시작해 재개. (Play 화면에서만 적용.)
+  $effect(() => {
+    if (app.screen !== 'play') return;
+    if (app.modal != null) round.pause();
+    else round.resume();
+  });
+
   // 음소거 설정 → 사운드 store 동기화 (세션 유지, PRD 8.6)
   $effect(() => {
     sound.setMute(app.settings.mute);
